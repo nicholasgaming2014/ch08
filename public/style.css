@@ -2309,9 +2309,9 @@ h2 {
 .tpl-col-chip:hover { opacity:0.85; }
 
 /* ---- Radio Player (Split Panel) ---- */
-.radio-player-wrap { max-width: 820px; margin: 24px auto 0; }
-.radio-split { display: grid; grid-template-columns: 260px 1fr; border: 1px solid #222; min-height: 380px; }
-.radio-list { border-right: 1px solid #222; display: flex; flex-direction: column; }
+.radio-player-wrap { width: 75%; max-width: 1200px; margin: 24px auto 0; }
+.radio-split { display: grid; grid-template-columns: 260px 1fr; border: 1px solid #222; height: 480px; }
+.radio-list { border-right: 1px solid #222; display: flex; flex-direction: column; overflow-y: auto; }
 .radio-list-header { padding: 14px 16px; border-bottom: 1px solid #222; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.4; }
 .radio-station-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #111; transition: background 0.15s; }
 .radio-station-item:hover { background: #111; }
