@@ -2845,12 +2845,72 @@ function showSongPanel(idx) {
   if (!station) { panel.hidden = true; return; }
   panel.hidden = false;
   document.getElementById('radio-songs-title').textContent = `songs — ${station.name}`;
+  resetSongForm();
   renderSongList();
 }
 
 function hideSongPanel() {
   radioSongStation = -1;
   document.getElementById('radio-songs-panel').hidden = true;
+}
+
+function editSong(songId) {
+  const station = (content.radioStations || [])[radioSongStation];
+  if (!station) return;
+  const song = (station.songs || []).find(s => s.id === songId);
+  if (!song) return;
+  const form = document.getElementById('radio-song-form');
+  form.editSongId.value = songId;
+  form.title.value = song.title;
+  form.artist.value = song.artist || '';
+  form.album.value = song.album || '';
+  form.querySelector('input[name="audio"]').value = '';
+  form.querySelector('input[name="audio"]').removeAttribute('required');
+  form.querySelector('input[name="cover"]').value = '';
+  document.getElementById('radio-song-remove-cover').hidden = !song.cover;
+  form.removeCover.checked = false;
+  document.getElementById('radio-song-submit-btn').textContent = 'save changes';
+  document.getElementById('radio-song-cancel-edit').hidden = false;
+}
+
+function resetSongForm() {
+  const form = document.getElementById('radio-song-form');
+  form.reset();
+  form.editSongId.value = '';
+  form.querySelector('input[name="audio"]').setAttribute('required', '');
+  document.getElementById('radio-song-remove-cover').hidden = true;
+  document.getElementById('radio-song-submit-btn').textContent = 'add song';
+  document.getElementById('radio-song-cancel-edit').hidden = true;
+}
+
+document.getElementById('radio-song-cancel-edit').addEventListener('click', resetSongForm);
+
+function songRow(song) {
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,0.1)';
+  const info = document.createElement('div');
+  info.style.cssText = 'flex:1;min-width:0';
+  info.innerHTML = `<div style="font-weight:600;font-size:13px">${song.title}</div>${song.artist ? `<div style="font-size:12px;opacity:0.5">${song.artist}</div>` : ''}`;
+  const btns = document.createElement('div');
+  btns.style.cssText = 'display:flex;gap:4px';
+  const editBtn = document.createElement('button');
+  editBtn.className = 'button secondary';
+  editBtn.textContent = 'edit';
+  editBtn.style.fontSize = '11px';
+  editBtn.addEventListener('click', () => editSong(song.id));
+  const delBtn = document.createElement('button');
+  delBtn.className = 'button danger';
+  delBtn.textContent = '×';
+  delBtn.style.fontSize = '11px';
+  delBtn.addEventListener('click', async () => {
+    if (!confirm(`Delete "${song.title}"?`)) return;
+    content = await send('DELETE', `/api/admin/radio/${radioSongStation}/songs/${song.id}`);
+    resetSongForm();
+    renderSongList();
+  });
+  btns.append(editBtn, delBtn);
+  row.append(info, btns);
+  return row;
 }
 
 function renderSongList() {
@@ -2862,43 +2922,63 @@ function renderSongList() {
     list.innerHTML = '<p style="opacity:0.5;font-size:13px">no songs yet — upload one above</p>';
     return;
   }
-  list.replaceChildren(...songs.map((song) => {
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(128,128,128,0.15)';
-    const info = document.createElement('div');
-    info.style.cssText = 'flex:1;min-width:0';
-    info.innerHTML = `<div style="font-weight:600;font-size:13px">${song.title}</div>${song.artist ? `<div style="font-size:12px;opacity:0.5">${song.artist}</div>` : ''}`;
-    const delBtn = document.createElement('button');
-    delBtn.className = 'button danger';
-    delBtn.textContent = '×';
-    delBtn.style.fontSize = '11px';
-    delBtn.addEventListener('click', async () => {
-      if (!confirm(`Delete "${song.title}"?`)) return;
-      content = await send('DELETE', `/api/admin/radio/${radioSongStation}/songs/${song.id}`);
-      renderSongList();
-    });
-    row.append(info, delBtn);
-    return row;
-  }));
+  const albums = new Map();
+  const loose = [];
+  for (const song of songs) {
+    if (song.album) {
+      if (!albums.has(song.album)) albums.set(song.album, []);
+      albums.get(song.album).push(song);
+    } else {
+      loose.push(song);
+    }
+  }
+  const els = [];
+  for (const [albumName, albumSongs] of albums) {
+    const group = document.createElement('div');
+    group.style.cssText = 'margin-bottom:12px';
+    const header = document.createElement('div');
+    header.style.cssText = 'font-weight:600;font-size:14px;padding:8px 0 4px;border-bottom:2px solid rgba(128,128,128,0.25);margin-bottom:4px;display:flex;align-items:center;gap:8px';
+    header.innerHTML = `<span style="opacity:0.4;font-size:11px">ALBUM</span> ${albumName} <span style="opacity:0.4;font-size:11px">(${albumSongs.length})</span>`;
+    group.appendChild(header);
+    for (const song of albumSongs) group.appendChild(songRow(song));
+    els.push(group);
+  }
+  if (loose.length && albums.size) {
+    const header = document.createElement('div');
+    header.style.cssText = 'font-weight:600;font-size:14px;padding:8px 0 4px;border-bottom:2px solid rgba(128,128,128,0.25);margin-bottom:4px;opacity:0.5';
+    header.textContent = 'singles';
+    els.push(header);
+  }
+  for (const song of loose) els.push(songRow(song));
+  list.replaceChildren(...els);
 }
 
 document.getElementById('radio-song-form').addEventListener('submit', async e => {
   e.preventDefault();
   if (radioSongStation < 0) return;
   const form = e.target;
+  const editId = form.editSongId.value;
+  const isEdit = !!editId;
   setBusy(form, true);
-  setStatus(form, 'uploading…');
+  setStatus(form, isEdit ? 'saving…' : 'uploading…');
   try {
     const fd = new FormData();
     fd.append('title', form.title.value);
     fd.append('artist', form.artist.value);
+    fd.append('album', form.album.value);
     const audioFile = form.querySelector('input[name="audio"]').files[0];
     if (audioFile) fd.append('audio', audioFile);
     const coverFile = form.querySelector('input[name="cover"]').files[0];
     if (coverFile) fd.append('cover', coverFile);
-    content = await send('POST', `/api/admin/radio/${radioSongStation}/songs`, fd);
-    setStatus(form, 'added!');
-    form.reset();
+    if (isEdit && form.removeCover.checked) fd.append('removeCover', 'true');
+    if (isEdit) {
+      content = await send('PUT', `/api/admin/radio/${radioSongStation}/songs/${editId}`, fd);
+    } else {
+      if (!audioFile) { setStatus(form, 'audio file required for new songs', true); setBusy(form, false); return; }
+      content = await send('POST', `/api/admin/radio/${radioSongStation}/songs`, fd);
+    }
+    setStatus(form, isEdit ? 'saved!' : 'added!');
+    resetSongForm();
     renderSongList();
     renderRadioAdmin();
   } catch (err) {

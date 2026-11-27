@@ -941,6 +941,7 @@ app.post('/api/admin/radio/:index/songs', requireAdminApi, upload.fields([
     id: crypto.randomBytes(8).toString('hex'),
     title,
     artist: text(req.body?.artist, 200),
+    album: text(req.body?.album, 200),
     audio: fileUrl(audio),
     cover: cover ? fileUrl(cover) : '',
     duration: durationValue(req.body?.duration),
@@ -970,6 +971,7 @@ app.put('/api/admin/radio/:index/songs/:songId', requireAdminApi, upload.fields(
   const oldCover = song.cover;
   song.title = title;
   song.artist = text(req.body?.artist, 200);
+  song.album = text(req.body?.album, 200);
   song.cover = cover ? fileUrl(cover) : req.body?.removeCover === 'true' ? '' : song.cover;
   if (oldCover && oldCover !== song.cover) await removeUpload(oldCover);
   await saveContent();
