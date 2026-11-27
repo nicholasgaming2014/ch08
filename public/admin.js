@@ -2787,7 +2787,6 @@ function editRadioStation(idx) {
   document.getElementById('radio-edit-index').value = idx;
   form.name.value = s.name;
   form.genre.value = s.genre || '';
-  form.streamUrl.value = s.streamUrl || '';
   form.color.value = s.color || '#e24b4a';
   form.querySelector('input[name="image"]').value = '';
   document.getElementById('radio-remove-image-wrap').hidden = !s.image;
@@ -2821,7 +2820,6 @@ document.getElementById('radio-form').addEventListener('submit', async e => {
     const fd = new FormData();
     fd.append('name', form.name.value);
     fd.append('genre', form.genre.value);
-    fd.append('streamUrl', form.streamUrl.value);
     fd.append('color', form.color.value);
     const imageFile = form.querySelector('input[name="image"]').files[0];
     if (imageFile) fd.append('image', imageFile);
@@ -2864,33 +2862,12 @@ function renderSongList() {
     list.innerHTML = '<p style="opacity:0.5;font-size:13px">no songs yet — upload one above</p>';
     return;
   }
-  list.replaceChildren(...songs.map((song, i) => {
+  list.replaceChildren(...songs.map((song) => {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(128,128,128,0.15)';
-    const num = document.createElement('span');
-    num.style.cssText = 'width:24px;text-align:center;font-size:12px;opacity:0.5;flex-shrink:0';
-    num.textContent = i + 1;
     const info = document.createElement('div');
     info.style.cssText = 'flex:1;min-width:0';
     info.innerHTML = `<div style="font-weight:600;font-size:13px">${song.title}</div>${song.artist ? `<div style="font-size:12px;opacity:0.5">${song.artist}</div>` : ''}`;
-    const btns = document.createElement('div');
-    btns.style.cssText = 'display:flex;gap:4px';
-    const upBtn = document.createElement('button');
-    upBtn.className = 'button secondary';
-    upBtn.textContent = '↑';
-    upBtn.style.fontSize = '11px';
-    upBtn.addEventListener('click', async () => {
-      content = await send('POST', `/api/admin/radio/${radioSongStation}/songs/${song.id}/move`, { direction: 'up' });
-      renderSongList();
-    });
-    const downBtn = document.createElement('button');
-    downBtn.className = 'button secondary';
-    downBtn.textContent = '↓';
-    downBtn.style.fontSize = '11px';
-    downBtn.addEventListener('click', async () => {
-      content = await send('POST', `/api/admin/radio/${radioSongStation}/songs/${song.id}/move`, { direction: 'down' });
-      renderSongList();
-    });
     const delBtn = document.createElement('button');
     delBtn.className = 'button danger';
     delBtn.textContent = '×';
@@ -2900,8 +2877,7 @@ function renderSongList() {
       content = await send('DELETE', `/api/admin/radio/${radioSongStation}/songs/${song.id}`);
       renderSongList();
     });
-    btns.append(upBtn, downBtn, delBtn);
-    row.append(num, info, btns);
+    row.append(info, delBtn);
     return row;
   }));
 }

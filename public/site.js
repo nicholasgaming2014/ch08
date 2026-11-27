@@ -331,8 +331,8 @@ copyRow.addEventListener('click', async () => {
 let radioAudio = null;
 let radioPlaying = false;
 let radioCurrentIdx = -1;
-let radioSongIdx = -1;
-let radioIsStream = false;
+let radioShuffled = [];
+let radioShufflePos = -1;
 
 function renderRadio(stations) {
   const section = document.getElementById('radio');
@@ -366,29 +366,38 @@ function renderRadio(stations) {
   }));
 }
 
-function radioPlaySong(station, songIdx, stations) {
+function radioShuffle(songs) {
+  const indices = songs.map((_, i) => i);
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return indices;
+}
+
+function radioPlayNext(station, stations) {
   const section = document.getElementById('radio');
   const detail = section.querySelector('.radio-detail');
   const songs = station.songs || [];
-  if (songIdx < 0 || songIdx >= songs.length) return;
-  radioSongIdx = songIdx;
-  const song = songs[songIdx];
+  if (!songs.length) return;
 
+  radioShufflePos++;
+  if (radioShufflePos >= radioShuffled.length) {
+    radioShuffled = radioShuffle(songs);
+    radioShufflePos = 0;
+  }
+
+  const song = songs[radioShuffled[radioShufflePos]];
   if (radioAudio) { radioAudio.pause(); radioAudio = null; }
   radioAudio = new Audio(song.audio);
   radioAudio.volume = section.querySelector('.radio-vol-slider').value / 100;
 
   radioAudio.addEventListener('ended', () => {
-    const nextIdx = radioSongIdx + 1;
-    if (nextIdx < songs.length) {
-      radioPlaySong(station, nextIdx, stations);
-    } else {
-      radioPlaySong(station, 0, stations);
-    }
+    radioPlayNext(station, stations);
   });
 
   const trackEl = detail.querySelector('.radio-detail-track');
-  trackEl.textContent = `${song.title}${song.artist ? ' — ' + song.artist : ''} (${songIdx + 1}/${songs.length})`;
+  trackEl.textContent = `${song.title}${song.artist ? ' — ' + song.artist : ''}`;
 
   if (song.cover) {
     const art = detail.querySelector('.radio-detail-art');
@@ -414,7 +423,6 @@ function selectRadioStation(idx, stations) {
   const detail = section.querySelector('.radio-detail');
 
   radioCurrentIdx = idx;
-  radioSongIdx = -1;
 
   const art = detail.querySelector('.radio-detail-art');
   art.style.background = s.color || '#e24b4a';
@@ -436,25 +444,12 @@ function selectRadioStation(idx, stations) {
   updateRadioPlayBtn();
 
   const songs = s.songs || [];
-  radioIsStream = songs.length === 0;
-
   if (songs.length > 0) {
-    detail.querySelector('.radio-detail-track').textContent = `${songs.length} song${songs.length > 1 ? 's' : ''} — press play`;
-    radioPlaySong(s, 0, stations);
-  } else if (s.streamUrl) {
-    detail.querySelector('.radio-detail-track').textContent = 'ready to play';
-    radioAudio = new Audio(s.streamUrl);
-    radioAudio.volume = section.querySelector('.radio-vol-slider').value / 100;
-    radioAudio.play().then(() => {
-      radioPlaying = true;
-      updateRadioPlayBtn();
-      detail.querySelector('.radio-detail-track').textContent = 'now playing';
-      renderRadio(stations);
-    }).catch(() => {
-      detail.querySelector('.radio-detail-track').textContent = 'could not load stream';
-    });
+    radioShuffled = radioShuffle(songs);
+    radioShufflePos = -1;
+    radioPlayNext(s, stations);
   } else {
-    detail.querySelector('.radio-detail-track').textContent = 'no content';
+    detail.querySelector('.radio-detail-track').textContent = 'no songs yet';
   }
   renderRadio(stations);
 }

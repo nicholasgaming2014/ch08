@@ -847,7 +847,6 @@ app.put('/api/admin/radio/:index', requireAdminApi, upload.fields([{ name: 'imag
     await removeRequestFiles(req);
     return res.status(400).json({ error: 'A station needs a name.' });
   }
-  const streamUrl = text(body.streamUrl, 1000);
   const image = req.files?.image?.[0];
 
   if (idx >= 0 && idx < content.radioStations.length) {
@@ -857,7 +856,6 @@ app.put('/api/admin/radio/:index', requireAdminApi, upload.fields([{ name: 'imag
       name,
       genre: text(body.genre, 200),
       color: text(body.color, 20) || '#e24b4a',
-      streamUrl,
       image: image ? fileUrl(image) : body.removeImage === 'true' ? '' : old.image || '',
     });
     if (!old.songs) old.songs = [];
@@ -872,7 +870,6 @@ app.put('/api/admin/radio/:index', requireAdminApi, upload.fields([{ name: 'imag
       name,
       genre: text(body.genre, 200),
       color: text(body.color, 20) || '#e24b4a',
-      streamUrl,
       image: image ? fileUrl(image) : '',
       songs: [],
     });
@@ -991,21 +988,6 @@ app.delete('/api/admin/radio/:index/songs/:songId', requireAdminApi, async (req,
   if (song.cover) await removeUpload(song.cover);
   station.songs.splice(songIdx, 1);
   await saveContent();
-  res.json(content);
-});
-
-app.post('/api/admin/radio/:index/songs/:songId/move', requireAdminApi, async (req, res) => {
-  const result = getStation(req, res);
-  if (!result) return;
-  const { station } = result;
-  const songs = station.songs || [];
-  const songIdx = songs.findIndex(s => s.id === req.params.songId);
-  if (songIdx === -1) return res.status(404).json({ error: 'Song not found.' });
-  const target = songIdx + (req.body?.direction === 'up' ? -1 : 1);
-  if (target >= 0 && target < songs.length) {
-    [songs[songIdx], songs[target]] = [songs[target], songs[songIdx]];
-    await saveContent();
-  }
   res.json(content);
 });
 
