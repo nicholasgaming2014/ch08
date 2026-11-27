@@ -331,6 +331,8 @@ copyRow.addEventListener('click', async () => {
 let radioAudio = null;
 let radioPlaying = false;
 let radioCurrentIdx = -1;
+let radioSongIdx = -1;
+let radioIsStream = false;
 
 function renderRadio(stations) {
   const section = document.getElementById('radio');
@@ -364,6 +366,47 @@ function renderRadio(stations) {
   }));
 }
 
+function radioPlaySong(station, songIdx, stations) {
+  const section = document.getElementById('radio');
+  const detail = section.querySelector('.radio-detail');
+  const songs = station.songs || [];
+  if (songIdx < 0 || songIdx >= songs.length) return;
+  radioSongIdx = songIdx;
+  const song = songs[songIdx];
+
+  if (radioAudio) { radioAudio.pause(); radioAudio = null; }
+  radioAudio = new Audio(song.audio);
+  radioAudio.volume = section.querySelector('.radio-vol-slider').value / 100;
+
+  radioAudio.addEventListener('ended', () => {
+    const nextIdx = radioSongIdx + 1;
+    if (nextIdx < songs.length) {
+      radioPlaySong(station, nextIdx, stations);
+    } else {
+      radioPlaySong(station, 0, stations);
+    }
+  });
+
+  const trackEl = detail.querySelector('.radio-detail-track');
+  trackEl.textContent = `${song.title}${song.artist ? ' — ' + song.artist : ''} (${songIdx + 1}/${songs.length})`;
+
+  if (song.cover) {
+    const art = detail.querySelector('.radio-detail-art');
+    art.style.backgroundImage = `url(${song.cover})`;
+    art.style.backgroundSize = 'cover';
+    art.style.backgroundPosition = 'center';
+    art.textContent = '';
+  }
+
+  radioAudio.play().then(() => {
+    radioPlaying = true;
+    updateRadioPlayBtn();
+    renderRadio(stations);
+  }).catch(() => {
+    trackEl.textContent = 'could not load song';
+  });
+}
+
 function selectRadioStation(idx, stations) {
   const s = stations[idx];
   if (!s) return;
@@ -371,6 +414,7 @@ function selectRadioStation(idx, stations) {
   const detail = section.querySelector('.radio-detail');
 
   radioCurrentIdx = idx;
+  radioSongIdx = -1;
 
   const art = detail.querySelector('.radio-detail-art');
   art.style.background = s.color || '#e24b4a';
@@ -386,13 +430,19 @@ function selectRadioStation(idx, stations) {
 
   detail.querySelector('.radio-detail-name').textContent = s.name;
   detail.querySelector('.radio-detail-genre').textContent = s.genre || '';
-  detail.querySelector('.radio-detail-track').textContent = s.streamUrl ? 'ready to play' : 'no stream url set';
 
   if (radioAudio) { radioAudio.pause(); radioAudio = null; }
   radioPlaying = false;
   updateRadioPlayBtn();
 
-  if (s.streamUrl) {
+  const songs = s.songs || [];
+  radioIsStream = songs.length === 0;
+
+  if (songs.length > 0) {
+    detail.querySelector('.radio-detail-track').textContent = `${songs.length} song${songs.length > 1 ? 's' : ''} — press play`;
+    radioPlaySong(s, 0, stations);
+  } else if (s.streamUrl) {
+    detail.querySelector('.radio-detail-track').textContent = 'ready to play';
     radioAudio = new Audio(s.streamUrl);
     radioAudio.volume = section.querySelector('.radio-vol-slider').value / 100;
     radioAudio.play().then(() => {
@@ -403,6 +453,8 @@ function selectRadioStation(idx, stations) {
     }).catch(() => {
       detail.querySelector('.radio-detail-track').textContent = 'could not load stream';
     });
+  } else {
+    detail.querySelector('.radio-detail-track').textContent = 'no content';
   }
   renderRadio(stations);
 }

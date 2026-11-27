@@ -860,6 +860,7 @@ app.put('/api/admin/radio/:index', requireAdminApi, upload.fields([{ name: 'imag
       streamUrl,
       image: image ? fileUrl(image) : body.removeImage === 'true' ? '' : old.image || '',
     });
+    if (!old.songs) old.songs = [];
     if (oldImage && oldImage !== old.image) await removeUpload(oldImage);
     await removeRequestFiles(req, [old.image]);
   } else {
@@ -873,6 +874,7 @@ app.put('/api/admin/radio/:index', requireAdminApi, upload.fields([{ name: 'imag
       color: text(body.color, 20) || '#e24b4a',
       streamUrl,
       image: image ? fileUrl(image) : '',
+      songs: [],
     });
   }
   await saveContent();
@@ -887,6 +889,10 @@ app.delete('/api/admin/radio/:index', requireAdminApi, async (req, res) => {
   }
   const station = content.radioStations[idx];
   if (station.image) await removeUpload(station.image);
+  for (const song of station.songs || []) {
+    if (song.audio) await removeUpload(song.audio);
+    if (song.cover) await removeUpload(song.cover);
+  }
   content.radioStations.splice(idx, 1);
   await saveContent();
   res.json(content);
@@ -900,6 +906,104 @@ app.post('/api/admin/radio/:index/move', requireAdminApi, async (req, res) => {
   const target = idx + (req.body?.direction === 'up' ? -1 : 1);
   if (target >= 0 && target < content.radioStations.length) {
     [content.radioStations[idx], content.radioStations[target]] = [content.radioStations[target], content.radioStations[idx]];
+    await saveContent();
+  }
+  res.json(content);
+});
+
+// Radio station songs
+function getStation(req, res) {
+  const idx = parseInt(req.params.index, 10);
+  if (isNaN(idx) || idx < 0 || idx >= content.radioStations.length) {
+    res.status(404).json({ error: 'Station not found.' });
+    return null;
+  }
+  return { station: content.radioStations[idx], idx };
+}
+
+app.post('/api/admin/radio/:index/songs', requireAdminApi, upload.fields([
+  { name: 'audio', maxCount: 1 },
+  { name: 'cover', maxCount: 1 },
+]), async (req, res) => {
+  const result = getStation(req, res);
+  if (!result) return removeRequestFiles(req);
+  const { station } = result;
+  const audio = req.files?.audio?.[0];
+  const title = text(req.body?.title, 200);
+  if (!audio || !title) {
+    await removeRequestFiles(req);
+    return res.status(400).json({ error: 'A song needs an audio file and a title.' });
+  }
+  if (!station.songs) station.songs = [];
+  if (station.songs.length >= 100) {
+    await removeRequestFiles(req);
+    return res.status(400).json({ error: 'Max 100 songs per station.' });
+  }
+  const cover = req.files?.cover?.[0];
+  station.songs.push({
+    id: crypto.randomBytes(8).toString('hex'),
+    title,
+    artist: text(req.body?.artist, 200),
+    audio: fileUrl(audio),
+    cover: cover ? fileUrl(cover) : '',
+    duration: durationValue(req.body?.duration),
+  });
+  await saveContent();
+  await removeRequestFiles(req, [fileUrl(audio), cover ? fileUrl(cover) : null]);
+  res.json(content);
+});
+
+app.put('/api/admin/radio/:index/songs/:songId', requireAdminApi, upload.fields([
+  { name: 'cover', maxCount: 1 },
+]), async (req, res) => {
+  const result = getStation(req, res);
+  if (!result) return removeRequestFiles(req);
+  const { station } = result;
+  const song = (station.songs || []).find(s => s.id === req.params.songId);
+  if (!song) {
+    await removeRequestFiles(req);
+    return res.status(404).json({ error: 'Song not found.' });
+  }
+  const title = text(req.body?.title, 200);
+  if (!title) {
+    await removeRequestFiles(req);
+    return res.status(400).json({ error: 'A song needs a title.' });
+  }
+  const cover = req.files?.cover?.[0];
+  const oldCover = song.cover;
+  song.title = title;
+  song.artist = text(req.body?.artist, 200);
+  song.cover = cover ? fileUrl(cover) : req.body?.removeCover === 'true' ? '' : song.cover;
+  if (oldCover && oldCover !== song.cover) await removeUpload(oldCover);
+  await saveContent();
+  await removeRequestFiles(req, [song.cover]);
+  res.json(content);
+});
+
+app.delete('/api/admin/radio/:index/songs/:songId', requireAdminApi, async (req, res) => {
+  const result = getStation(req, res);
+  if (!result) return;
+  const { station } = result;
+  const songIdx = (station.songs || []).findIndex(s => s.id === req.params.songId);
+  if (songIdx === -1) return res.status(404).json({ error: 'Song not found.' });
+  const song = station.songs[songIdx];
+  if (song.audio) await removeUpload(song.audio);
+  if (song.cover) await removeUpload(song.cover);
+  station.songs.splice(songIdx, 1);
+  await saveContent();
+  res.json(content);
+});
+
+app.post('/api/admin/radio/:index/songs/:songId/move', requireAdminApi, async (req, res) => {
+  const result = getStation(req, res);
+  if (!result) return;
+  const { station } = result;
+  const songs = station.songs || [];
+  const songIdx = songs.findIndex(s => s.id === req.params.songId);
+  if (songIdx === -1) return res.status(404).json({ error: 'Song not found.' });
+  const target = songIdx + (req.body?.direction === 'up' ? -1 : 1);
+  if (target >= 0 && target < songs.length) {
+    [songs[songIdx], songs[target]] = [songs[target], songs[songIdx]];
     await saveContent();
   }
   res.json(content);

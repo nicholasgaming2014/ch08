@@ -2794,6 +2794,7 @@ function editRadioStation(idx) {
   form.removeImage.checked = false;
   document.getElementById('radio-cancel-edit').hidden = false;
   form.querySelector('h2').textContent = `editing: ${s.name}`;
+  showSongPanel(idx);
 }
 
 function resetRadioForm() {
@@ -2804,6 +2805,7 @@ function resetRadioForm() {
   document.getElementById('radio-remove-image-wrap').hidden = true;
   document.getElementById('radio-cancel-edit').hidden = true;
   form.querySelector('h2').textContent = 'add / edit station';
+  hideSongPanel();
 }
 
 document.getElementById('radio-cancel-edit').addEventListener('click', resetRadioForm);
@@ -2828,6 +2830,101 @@ document.getElementById('radio-form').addEventListener('submit', async e => {
     setStatus(form, 'saved!');
     renderRadioAdmin();
     resetRadioForm();
+  } catch (err) {
+    setStatus(form, err.message, true);
+  }
+  setBusy(form, false);
+});
+
+// ---------- Radio Songs ----------
+
+let radioSongStation = -1;
+
+function showSongPanel(idx) {
+  radioSongStation = idx;
+  const panel = document.getElementById('radio-songs-panel');
+  const station = (content.radioStations || [])[idx];
+  if (!station) { panel.hidden = true; return; }
+  panel.hidden = false;
+  document.getElementById('radio-songs-title').textContent = `songs — ${station.name}`;
+  renderSongList();
+}
+
+function hideSongPanel() {
+  radioSongStation = -1;
+  document.getElementById('radio-songs-panel').hidden = true;
+}
+
+function renderSongList() {
+  const list = document.getElementById('radio-song-list');
+  const station = (content.radioStations || [])[radioSongStation];
+  if (!station) { list.replaceChildren(); return; }
+  const songs = station.songs || [];
+  if (!songs.length) {
+    list.innerHTML = '<p style="opacity:0.5;font-size:13px">no songs yet — upload one above</p>';
+    return;
+  }
+  list.replaceChildren(...songs.map((song, i) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(128,128,128,0.15)';
+    const num = document.createElement('span');
+    num.style.cssText = 'width:24px;text-align:center;font-size:12px;opacity:0.5;flex-shrink:0';
+    num.textContent = i + 1;
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0';
+    info.innerHTML = `<div style="font-weight:600;font-size:13px">${song.title}</div>${song.artist ? `<div style="font-size:12px;opacity:0.5">${song.artist}</div>` : ''}`;
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:4px';
+    const upBtn = document.createElement('button');
+    upBtn.className = 'button secondary';
+    upBtn.textContent = '↑';
+    upBtn.style.fontSize = '11px';
+    upBtn.addEventListener('click', async () => {
+      content = await send('POST', `/api/admin/radio/${radioSongStation}/songs/${song.id}/move`, { direction: 'up' });
+      renderSongList();
+    });
+    const downBtn = document.createElement('button');
+    downBtn.className = 'button secondary';
+    downBtn.textContent = '↓';
+    downBtn.style.fontSize = '11px';
+    downBtn.addEventListener('click', async () => {
+      content = await send('POST', `/api/admin/radio/${radioSongStation}/songs/${song.id}/move`, { direction: 'down' });
+      renderSongList();
+    });
+    const delBtn = document.createElement('button');
+    delBtn.className = 'button danger';
+    delBtn.textContent = '×';
+    delBtn.style.fontSize = '11px';
+    delBtn.addEventListener('click', async () => {
+      if (!confirm(`Delete "${song.title}"?`)) return;
+      content = await send('DELETE', `/api/admin/radio/${radioSongStation}/songs/${song.id}`);
+      renderSongList();
+    });
+    btns.append(upBtn, downBtn, delBtn);
+    row.append(num, info, btns);
+    return row;
+  }));
+}
+
+document.getElementById('radio-song-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (radioSongStation < 0) return;
+  const form = e.target;
+  setBusy(form, true);
+  setStatus(form, 'uploading…');
+  try {
+    const fd = new FormData();
+    fd.append('title', form.title.value);
+    fd.append('artist', form.artist.value);
+    const audioFile = form.querySelector('input[name="audio"]').files[0];
+    if (audioFile) fd.append('audio', audioFile);
+    const coverFile = form.querySelector('input[name="cover"]').files[0];
+    if (coverFile) fd.append('cover', coverFile);
+    content = await send('POST', `/api/admin/radio/${radioSongStation}/songs`, fd);
+    setStatus(form, 'added!');
+    form.reset();
+    renderSongList();
+    renderRadioAdmin();
   } catch (err) {
     setStatus(form, err.message, true);
   }

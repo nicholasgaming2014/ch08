@@ -562,6 +562,33 @@
       <h2>your stations</h2>
       <p class="empty-note" id="radio-empty" hidden>no stations yet</p>
       <div id="radio-station-list"></div>
+
+      <div id="radio-songs-panel" class="admin-card" hidden>
+        <h2 id="radio-songs-title">songs</h2>
+        <form id="radio-song-form">
+          <div class="field-row">
+            <label class="field" style="flex:2"><span>title</span>
+              <input type="text" name="title" maxlength="200" required placeholder="song title">
+            </label>
+            <label class="field" style="flex:1"><span>artist</span>
+              <input type="text" name="artist" maxlength="200" placeholder="artist name">
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>audio file (mp3, wav, m4a, ogg, flac)</span>
+              <input type="file" name="audio" accept="audio/mpeg,audio/wav,audio/x-m4a,audio/ogg,audio/flac" required>
+            </label>
+            <label class="field"><span>cover art (optional)</span>
+              <input type="file" name="cover" accept="image/jpeg,image/png,image/gif,image/webp">
+            </label>
+          </div>
+          <div class="button-row">
+            <button type="submit" class="button">add song</button>
+            <span class="status" role="status"></span>
+          </div>
+        </form>
+        <div id="radio-song-list" style="margin-top:12px"></div>
+      </div>
     </section>
 
     <!-- fc/fifa -->
