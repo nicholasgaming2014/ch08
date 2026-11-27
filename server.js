@@ -39,6 +39,7 @@ const DEFAULT_CONTENT = {
   // Stat rows for the fc/fifa page, one list per table in FC_SCHEMA.
   fc: Object.fromEntries(Object.keys(FC_SCHEMA).map(table => [table, []])),
   clips: [],
+  radioStations: [],
   elections: {},
   censusData: {},
   wikiPages: {},
@@ -130,6 +131,7 @@ function loadContent() {
       if (Array.isArray(saved.fc?.[table])) content.fc[table] = saved.fc[table];
     });
     if (Array.isArray(saved.clips)) content.clips = saved.clips;
+    if (Array.isArray(saved.radioStations)) content.radioStations = saved.radioStations;
 
     // Load universes
     if (Array.isArray(saved.universes) && saved.universes.length) {
@@ -832,6 +834,74 @@ app.delete('/api/admin/clips/:id', requireAdminApi, async (req, res) => {
   content.clips = content.clips.filter(c => c !== clip);
   await saveContent();
   await removeUpload(clip.video);
+  res.json(content);
+});
+
+// ---------- Radio Stations ----------
+
+app.put('/api/admin/radio/:index', requireAdminApi, upload.fields([{ name: 'image', maxCount: 1 }]), async (req, res) => {
+  const idx = parseInt(req.params.index, 10);
+  const body = req.body || {};
+  const name = text(body.name, 200);
+  if (!name) {
+    await removeRequestFiles(req);
+    return res.status(400).json({ error: 'A station needs a name.' });
+  }
+  const streamUrl = text(body.streamUrl, 1000);
+  const image = req.files?.image?.[0];
+
+  if (idx >= 0 && idx < content.radioStations.length) {
+    const old = content.radioStations[idx];
+    const oldImage = old.image;
+    Object.assign(old, {
+      name,
+      genre: text(body.genre, 200),
+      color: text(body.color, 20) || '#e24b4a',
+      streamUrl,
+      image: image ? fileUrl(image) : body.removeImage === 'true' ? '' : old.image || '',
+    });
+    if (oldImage && oldImage !== old.image) await removeUpload(oldImage);
+    await removeRequestFiles(req, [old.image]);
+  } else {
+    if (content.radioStations.length >= 20) {
+      await removeRequestFiles(req);
+      return res.status(400).json({ error: 'Max 20 stations.' });
+    }
+    content.radioStations.push({
+      name,
+      genre: text(body.genre, 200),
+      color: text(body.color, 20) || '#e24b4a',
+      streamUrl,
+      image: image ? fileUrl(image) : '',
+    });
+  }
+  await saveContent();
+  await removeRequestFiles(req, [content.radioStations[idx >= 0 && idx < content.radioStations.length ? idx : content.radioStations.length - 1].image]);
+  res.json(content);
+});
+
+app.delete('/api/admin/radio/:index', requireAdminApi, async (req, res) => {
+  const idx = parseInt(req.params.index, 10);
+  if (isNaN(idx) || idx < 0 || idx >= content.radioStations.length) {
+    return res.status(404).json({ error: 'Station not found.' });
+  }
+  const station = content.radioStations[idx];
+  if (station.image) await removeUpload(station.image);
+  content.radioStations.splice(idx, 1);
+  await saveContent();
+  res.json(content);
+});
+
+app.post('/api/admin/radio/:index/move', requireAdminApi, async (req, res) => {
+  const idx = parseInt(req.params.index, 10);
+  if (isNaN(idx) || idx < 0 || idx >= content.radioStations.length) {
+    return res.status(404).json({ error: 'Station not found.' });
+  }
+  const target = idx + (req.body?.direction === 'up' ? -1 : 1);
+  if (target >= 0 && target < content.radioStations.length) {
+    [content.radioStations[idx], content.radioStations[target]] = [content.radioStations[target], content.radioStations[idx]];
+    await saveContent();
+  }
   res.json(content);
 });
 

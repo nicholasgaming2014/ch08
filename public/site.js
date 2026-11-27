@@ -1,5 +1,5 @@
 // Public site: page switching, content from /api/content, and the beat player.
-const PAGES = ['home', 'beats', 'art', 'clips', 'election', 'wiki', 'fc', 'contact'];
+const PAGES = ['home', 'beats', 'art', 'clips', 'election', 'wiki', 'radio', 'fc', 'contact'];
 const pages = document.querySelectorAll('.page');
 const pageLinks = document.querySelectorAll('.menu-link[href^="/#"]');
 let currentPublicUniverse = 0;
@@ -324,6 +324,112 @@ copyRow.addEventListener('click', async () => {
   status.classList.toggle('error', !copied);
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => { status.textContent = ''; }, 2000);
+});
+
+// ---------- Radio ----------
+
+let radioAudio = null;
+let radioPlaying = false;
+let radioCurrentIdx = -1;
+
+function renderRadio(stations) {
+  const section = document.getElementById('radio');
+  const wrap = section.querySelector('.radio-player-wrap');
+  const empty = section.querySelector('.empty-note');
+  const items = section.querySelector('.radio-station-items');
+
+  if (!stations || !stations.length) {
+    wrap.hidden = true;
+    empty.hidden = false;
+    return;
+  }
+  wrap.hidden = false;
+  empty.hidden = true;
+
+  items.replaceChildren(...stations.map((s, i) => {
+    const item = document.createElement('div');
+    item.className = 'radio-station-item' + (i === radioCurrentIdx ? ' active' : '');
+    item.innerHTML = `
+      <div class="radio-item-art" style="background:${s.color || '#e24b4a'}${s.image ? `;background-image:url(${s.image});background-size:cover;background-position:center` : ''}">
+        ${!s.image ? '♪' : ''}
+      </div>
+      <div class="radio-item-meta">
+        <div class="radio-item-name">${s.name}</div>
+        <div class="radio-item-genre">${s.genre || ''}</div>
+      </div>
+      ${i === radioCurrentIdx && radioPlaying ? '<div class="radio-eq"><span></span><span></span><span></span><span></span></div>' : ''}
+    `;
+    item.addEventListener('click', () => selectRadioStation(i, stations));
+    return item;
+  }));
+}
+
+function selectRadioStation(idx, stations) {
+  const s = stations[idx];
+  if (!s) return;
+  const section = document.getElementById('radio');
+  const detail = section.querySelector('.radio-detail');
+
+  radioCurrentIdx = idx;
+
+  const art = detail.querySelector('.radio-detail-art');
+  art.style.background = s.color || '#e24b4a';
+  if (s.image) {
+    art.style.backgroundImage = `url(${s.image})`;
+    art.style.backgroundSize = 'cover';
+    art.style.backgroundPosition = 'center';
+    art.textContent = '';
+  } else {
+    art.style.backgroundImage = '';
+    art.textContent = '♪';
+  }
+
+  detail.querySelector('.radio-detail-name').textContent = s.name;
+  detail.querySelector('.radio-detail-genre').textContent = s.genre || '';
+  detail.querySelector('.radio-detail-track').textContent = s.streamUrl ? 'ready to play' : 'no stream url set';
+
+  if (radioAudio) { radioAudio.pause(); radioAudio = null; }
+  radioPlaying = false;
+  updateRadioPlayBtn();
+
+  if (s.streamUrl) {
+    radioAudio = new Audio(s.streamUrl);
+    radioAudio.volume = section.querySelector('.radio-vol-slider').value / 100;
+    radioAudio.play().then(() => {
+      radioPlaying = true;
+      updateRadioPlayBtn();
+      detail.querySelector('.radio-detail-track').textContent = 'now playing';
+      renderRadio(stations);
+    }).catch(() => {
+      detail.querySelector('.radio-detail-track').textContent = 'could not load stream';
+    });
+  }
+  renderRadio(stations);
+}
+
+function updateRadioPlayBtn() {
+  const section = document.getElementById('radio');
+  const playIcon = section.querySelector('.radio-icon-play');
+  const pauseIcon = section.querySelector('.radio-icon-pause');
+  playIcon.hidden = radioPlaying;
+  pauseIcon.hidden = !radioPlaying;
+}
+
+document.querySelector('.radio-play-btn').addEventListener('click', () => {
+  if (!radioAudio) return;
+  if (radioPlaying) {
+    radioAudio.pause();
+    radioPlaying = false;
+  } else {
+    radioAudio.play().catch(() => {});
+    radioPlaying = true;
+  }
+  updateRadioPlayBtn();
+  if (window._radioStations) renderRadio(window._radioStations);
+});
+
+document.querySelector('.radio-vol-slider').addEventListener('input', e => {
+  if (radioAudio) radioAudio.volume = e.target.value / 100;
 });
 
 // ---------- Art ----------
@@ -2026,6 +2132,8 @@ fetch('/api/content')
     renderArt(content.art || []);
     window._clipData = content.clips || [];
     renderClips(window._clipData);
+    window._radioStations = content.radioStations || [];
+    renderRadio(window._radioStations);
     allUniverses = content.universes || [];
     if (!allUniverses.length) {
       allUniverses = [{ name: 'Universe 1', wikiPages: content.wikiPages || {}, templatePages: content.templatePages || {}, highlightLinks: content.highlightLinks || {}, elections: content.elections || {}, censusData: content.censusData || {} }];

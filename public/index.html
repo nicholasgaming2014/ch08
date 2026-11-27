@@ -32,6 +32,7 @@
     <a href="/#art" class="menu-link">art</a>
     <a href="/#clips" class="menu-link">clips</a>
     <a href="/#wiki" class="menu-link">wikipedia</a>
+    <a href="/#radio" class="menu-link">radio</a>
     <a href="/#fc" class="menu-link">fc/fifa</a>
     <a href="/#contact" class="menu-link">contact</a>
     <a href="/admin" class="menu-link">admin</a>
@@ -160,6 +161,37 @@
           <div class="wiki-turnout-row" hidden></div>
           <table class="wiki-candidate-table" hidden></table>
         </div>
+      </div>
+    </section>
+
+    <section id="radio" class="page" hidden>
+      <div class="content-column">
+        <h1 class="page-title">radio</h1>
+        <div class="radio-player-wrap">
+          <div class="radio-split">
+            <div class="radio-list">
+              <div class="radio-list-header">stations</div>
+              <div class="radio-station-items"></div>
+            </div>
+            <div class="radio-detail">
+              <div class="radio-detail-art"></div>
+              <div class="radio-detail-name"></div>
+              <div class="radio-detail-genre"></div>
+              <div class="radio-detail-track">select a station</div>
+              <div class="radio-controls">
+                <button class="radio-play-btn" aria-label="Play">
+                  <svg class="radio-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                  <svg class="radio-icon-pause" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+                </button>
+              </div>
+              <div class="radio-volume">
+                <span class="radio-vol-label">vol</span>
+                <input type="range" class="radio-vol-slider" min="0" max="100" value="75">
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="empty-note" hidden>no stations yet</p>
       </div>
     </section>
 

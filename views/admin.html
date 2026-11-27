@@ -50,6 +50,7 @@
       <a href="#art" class="menu-link">art</a>
       <a href="#clips" class="menu-link">clips</a>
       <a href="#wikipedia" class="menu-link">wikipedia</a>
+      <a href="#radio" class="menu-link">radio</a>
       <a href="#fc" class="menu-link">fc/fifa</a>
       <a href="#contact" class="menu-link">contact</a>
     </nav>
@@ -526,6 +527,41 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- Radio -->
+    <section id="panel-radio" class="admin-panel" hidden>
+      <form id="radio-form" class="admin-card">
+        <h2>add / edit station</h2>
+        <input type="hidden" id="radio-edit-index" value="-1">
+        <label class="field"><span>station name</span>
+          <input type="text" name="name" maxlength="200" required placeholder="ch08 radio">
+        </label>
+        <label class="field"><span>genre</span>
+          <input type="text" name="genre" maxlength="200" placeholder="hip-hop / r&b">
+        </label>
+        <label class="field"><span>stream url (mp3 / m3u8 / audio link)</span>
+          <input type="text" name="streamUrl" maxlength="1000" placeholder="https://stream.example.com/live.mp3">
+        </label>
+        <div class="field-row">
+          <label class="field"><span>color</span>
+            <input type="color" name="color" value="#e24b4a" style="width:50px;height:32px;padding:0;border:1px solid #a2a9b1;border-radius:4px;cursor:pointer">
+          </label>
+          <label class="field"><span>station image (optional)</span>
+            <input type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp">
+          </label>
+        </div>
+        <label class="check" id="radio-remove-image-wrap" hidden><input type="checkbox" name="removeImage"> remove image</label>
+        <div class="button-row">
+          <button type="submit" class="button">save station</button>
+          <button type="button" id="radio-cancel-edit" class="button secondary" hidden>cancel</button>
+          <a href="/#radio" class="button secondary" target="_blank" style="text-decoration:none">view page</a>
+          <span class="status" role="status"></span>
+        </div>
+      </form>
+      <h2>your stations</h2>
+      <p class="empty-note" id="radio-empty" hidden>no stations yet</p>
+      <div id="radio-station-list"></div>
     </section>
 
     <!-- fc/fifa -->

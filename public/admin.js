@@ -5,7 +5,7 @@ let currentUniverse = 0;
 
 // ---------- Tabs ----------
 
-const TABS = ['home', 'beats', 'art', 'clips', 'wikipedia', 'fc', 'contact'];
+const TABS = ['home', 'beats', 'art', 'clips', 'wikipedia', 'radio', 'fc', 'contact'];
 const tabLinks = document.querySelectorAll('.admin-tabs .menu-link');
 
 function showTab() {
@@ -2721,6 +2721,119 @@ function renderProducers() {
   producerCard.hidden = names.size === 0;
 }
 
+// ---------- Radio Stations ----------
+
+function renderRadioAdmin() {
+  const list = document.getElementById('radio-station-list');
+  const stations = content.radioStations || [];
+  document.getElementById('radio-empty').hidden = stations.length > 0;
+  list.replaceChildren(...stations.map((s, i) => {
+    const card = document.createElement('div');
+    card.className = 'admin-card';
+    card.style.cssText = 'display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:8px';
+    const dot = document.createElement('div');
+    dot.style.cssText = `width:36px;height:36px;border-radius:50%;background:${s.color || '#e24b4a'};flex-shrink:0`;
+    if (s.image) {
+      dot.style.backgroundImage = `url(${s.image})`;
+      dot.style.backgroundSize = 'cover';
+      dot.style.backgroundPosition = 'center';
+    }
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0';
+    info.innerHTML = `<div style="font-weight:600;font-size:14px">${s.name}</div><div style="font-size:12px;opacity:0.5">${s.genre || ''}</div>`;
+    const btns = document.createElement('div');
+    btns.style.cssText = 'display:flex;gap:6px';
+    const editBtn = document.createElement('button');
+    editBtn.className = 'button secondary';
+    editBtn.textContent = 'edit';
+    editBtn.style.fontSize = '12px';
+    editBtn.addEventListener('click', () => editRadioStation(i));
+    const upBtn = document.createElement('button');
+    upBtn.className = 'button secondary';
+    upBtn.textContent = '↑';
+    upBtn.style.fontSize = '12px';
+    upBtn.addEventListener('click', async () => {
+      content = await send('POST', `/api/admin/radio/${i}/move`, { direction: 'up' });
+      renderRadioAdmin();
+    });
+    const downBtn = document.createElement('button');
+    downBtn.className = 'button secondary';
+    downBtn.textContent = '↓';
+    downBtn.style.fontSize = '12px';
+    downBtn.addEventListener('click', async () => {
+      content = await send('POST', `/api/admin/radio/${i}/move`, { direction: 'down' });
+      renderRadioAdmin();
+    });
+    const delBtn = document.createElement('button');
+    delBtn.className = 'button danger';
+    delBtn.textContent = 'delete';
+    delBtn.style.fontSize = '12px';
+    delBtn.addEventListener('click', async () => {
+      if (!confirm(`Delete "${s.name}"?`)) return;
+      content = await send('DELETE', `/api/admin/radio/${i}`);
+      renderRadioAdmin();
+      resetRadioForm();
+    });
+    btns.append(editBtn, upBtn, downBtn, delBtn);
+    card.append(dot, info, btns);
+    return card;
+  }));
+}
+
+function editRadioStation(idx) {
+  const s = (content.radioStations || [])[idx];
+  if (!s) return;
+  const form = document.getElementById('radio-form');
+  document.getElementById('radio-edit-index').value = idx;
+  form.name.value = s.name;
+  form.genre.value = s.genre || '';
+  form.streamUrl.value = s.streamUrl || '';
+  form.color.value = s.color || '#e24b4a';
+  form.querySelector('input[name="image"]').value = '';
+  document.getElementById('radio-remove-image-wrap').hidden = !s.image;
+  form.removeImage.checked = false;
+  document.getElementById('radio-cancel-edit').hidden = false;
+  form.querySelector('h2').textContent = `editing: ${s.name}`;
+}
+
+function resetRadioForm() {
+  const form = document.getElementById('radio-form');
+  form.reset();
+  document.getElementById('radio-edit-index').value = '-1';
+  form.color.value = '#e24b4a';
+  document.getElementById('radio-remove-image-wrap').hidden = true;
+  document.getElementById('radio-cancel-edit').hidden = true;
+  form.querySelector('h2').textContent = 'add / edit station';
+}
+
+document.getElementById('radio-cancel-edit').addEventListener('click', resetRadioForm);
+
+document.getElementById('radio-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target;
+  const idx = parseInt(document.getElementById('radio-edit-index').value);
+  const targetIdx = idx >= 0 ? idx : (content.radioStations || []).length;
+  setBusy(form, true);
+  setStatus(form, 'saving…');
+  try {
+    const fd = new FormData();
+    fd.append('name', form.name.value);
+    fd.append('genre', form.genre.value);
+    fd.append('streamUrl', form.streamUrl.value);
+    fd.append('color', form.color.value);
+    const imageFile = form.querySelector('input[name="image"]').files[0];
+    if (imageFile) fd.append('image', imageFile);
+    if (form.removeImage.checked) fd.append('removeImage', 'true');
+    content = await send('PUT', `/api/admin/radio/${targetIdx}`, fd);
+    setStatus(form, 'saved!');
+    renderRadioAdmin();
+    resetRadioForm();
+  } catch (err) {
+    setStatus(form, err.message, true);
+  }
+  setBusy(form, false);
+});
+
 // ---------- Universes ----------
 
 function uni() { return (content.universes || [])[currentUniverse] || {}; }
@@ -2803,5 +2916,6 @@ fetch('/api/content', { cache: 'no-store' })
     renderClipsAdmin(content.clips || []);
     populateUniverseSelect();
     loadUniverseData();
+    renderRadioAdmin();
     renderFcAdmin();
   });
