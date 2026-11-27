@@ -331,8 +331,9 @@ copyRow.addEventListener('click', async () => {
 let radioAudio = null;
 let radioPlaying = false;
 let radioCurrentIdx = -1;
-let radioShuffled = [];
-let radioShufflePos = -1;
+let radioDurations = [];
+let radioStation = null;
+let radioStations = null;
 
 function renderRadio(stations) {
   const section = document.getElementById('radio');
@@ -366,34 +367,71 @@ function renderRadio(stations) {
   }));
 }
 
-function radioShuffle(songs) {
-  const indices = songs.map((_, i) => i);
-  for (let i = indices.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+function radioHash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+  return h;
+}
+
+function radioSeededShuffle(count, seed) {
+  const indices = [];
+  for (let i = 0; i < count; i++) indices.push(i);
+  let s = seed >>> 0;
+  for (let i = count - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const j = s % (i + 1);
     [indices[i], indices[j]] = [indices[j], indices[i]];
   }
   return indices;
 }
 
-function radioPlayNext(station, stations) {
+function radioGetSchedule(songs, durations, baseSeed, nowSec) {
+  const totalDuration = durations.reduce((a, b) => a + b, 0);
+  if (totalDuration <= 0) return null;
+  const cycle = Math.floor(nowSec / totalDuration);
+  let posInCycle = nowSec % totalDuration;
+  const order = radioSeededShuffle(songs.length, (baseSeed + cycle) >>> 0);
+  let elapsed = 0;
+  for (let i = 0; i < order.length; i++) {
+    const dur = durations[order[i]];
+    if (elapsed + dur > posInCycle) {
+      return { songIdx: order[i], seek: posInCycle - elapsed, cycle, orderPos: i, order };
+    }
+    elapsed += dur;
+  }
+  return { songIdx: order[0], seek: 0, cycle, orderPos: 0, order };
+}
+
+function radioLoadDurations(songs) {
+  return Promise.all(songs.map(song => new Promise(resolve => {
+    const a = new Audio();
+    a.preload = 'metadata';
+    const done = () => resolve(a.duration && isFinite(a.duration) ? a.duration : 180);
+    a.addEventListener('loadedmetadata', done);
+    a.addEventListener('error', done);
+    setTimeout(done, 5000);
+    a.src = song.audio;
+  })));
+}
+
+function radioPlayAt(station, songs, durations, baseSeed, order, orderPos, seek, stations) {
   const section = document.getElementById('radio');
   const detail = section.querySelector('.radio-detail');
-  const songs = station.songs || [];
-  if (!songs.length) return;
+  const song = songs[order[orderPos]];
+  if (!song) return;
 
-  radioShufflePos++;
-  if (radioShufflePos >= radioShuffled.length) {
-    radioShuffled = radioShuffle(songs);
-    radioShufflePos = 0;
-  }
-
-  const song = songs[radioShuffled[radioShufflePos]];
   if (radioAudio) { radioAudio.pause(); radioAudio = null; }
   radioAudio = new Audio(song.audio);
   radioAudio.volume = section.querySelector('.radio-vol-slider').value / 100;
+  radioAudio.currentTime = seek;
 
   radioAudio.addEventListener('ended', () => {
-    radioPlayNext(station, stations);
+    if (radioStation !== station) return;
+    const nowSec = Date.now() / 1000;
+    const schedule = radioGetSchedule(songs, durations, baseSeed, nowSec);
+    if (schedule) {
+      radioPlayAt(station, songs, durations, baseSeed, schedule.order, schedule.orderPos, schedule.seek, stations);
+    }
   });
 
   const trackEl = detail.querySelector('.radio-detail-track');
@@ -416,13 +454,15 @@ function radioPlayNext(station, stations) {
   });
 }
 
-function selectRadioStation(idx, stations) {
+async function selectRadioStation(idx, stations) {
   const s = stations[idx];
   if (!s) return;
   const section = document.getElementById('radio');
   const detail = section.querySelector('.radio-detail');
 
   radioCurrentIdx = idx;
+  radioStation = s;
+  radioStations = stations;
 
   const art = detail.querySelector('.radio-detail-art');
   art.style.background = s.color || '#e24b4a';
@@ -445,9 +485,16 @@ function selectRadioStation(idx, stations) {
 
   const songs = s.songs || [];
   if (songs.length > 0) {
-    radioShuffled = radioShuffle(songs);
-    radioShufflePos = -1;
-    radioPlayNext(s, stations);
+    detail.querySelector('.radio-detail-track').textContent = 'tuning in…';
+    renderRadio(stations);
+    radioDurations = await radioLoadDurations(songs);
+    if (radioStation !== s) return;
+    const baseSeed = radioHash(s.name + idx) >>> 0;
+    const nowSec = Date.now() / 1000;
+    const schedule = radioGetSchedule(songs, radioDurations, baseSeed, nowSec);
+    if (schedule) {
+      radioPlayAt(s, songs, radioDurations, baseSeed, schedule.order, schedule.orderPos, schedule.seek, stations);
+    }
   } else {
     detail.querySelector('.radio-detail-track').textContent = 'no songs yet';
   }
