@@ -1,6 +1,7 @@
 // Admin panel: edit home and contact, upload and manage beats.
 const HEADERS = { 'X-Requested-With': 'ch08-admin' };
 let content = null;
+let currentUniverse = 0;
 
 // ---------- Tabs ----------
 
@@ -698,7 +699,7 @@ function selectElection(slug) {
   currentElectionSlug = slug;
   if (slug && content?.elections?.[slug]) {
     electionForm.hidden = false;
-    fillElection(content.elections[slug]);
+    fillElection(uni().elections[slug]);
     if (viewLink) viewLink.href = `/#election-${slug}`;
   } else {
     electionForm.hidden = true;
@@ -714,13 +715,13 @@ if (createBtn) {
   createBtn.addEventListener('click', async () => {
     const slug = newSlugInput.value.trim().replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
     if (!slug) return;
-    if (content.elections[slug]) {
+    if (uni().elections[slug]) {
       slugSelect.value = slug;
       selectElection(slug);
       return;
     }
-    content.elections[slug] = { title: slug + ' United States presidential election' };
-    populateElectionSelect(content.elections);
+    uni().elections[slug] = { title: slug + ' United States presidential election' };
+    populateElectionSelect(uni().elections);
     slugSelect.value = slug;
     selectElection(slug);
     newSlugInput.value = '';
@@ -732,9 +733,9 @@ if (deleteBtn) {
     if (!currentElectionSlug) return;
     if (!confirm(`Delete election "${currentElectionSlug}"? This cannot be undone.`)) return;
     try {
-      content = await send('DELETE', `/api/admin/elections/${currentElectionSlug}`);
+      content = await send('DELETE', `/api/admin/elections/${currentElectionSlug}?u=${currentUniverse}`);
       currentElectionSlug = '';
-      populateElectionSelect(content.elections || {});
+      populateElectionSelect(uni().elections || {});
     } catch (err) { alert(err.message); }
   });
 }
@@ -888,8 +889,8 @@ function getActiveCensusAdmin() {
   const yearMatch = currentElectionSlug.match(/\d{4}/);
   if (!yearMatch) return null;
   const electionYear = parseInt(yearMatch[0]);
-  const censusYears = Object.keys(content.censusData).map(Number).filter(y => !isNaN(y) && y < electionYear).sort((a, b) => b - a);
-  return censusYears.length ? content.censusData[String(censusYears[0])] : null;
+  const censusYears = Object.keys(uni().censusData).map(Number).filter(y => !isNaN(y) && y < electionYear).sort((a, b) => b - a);
+  return censusYears.length ? uni().censusData[String(censusYears[0])] : null;
 }
 
 function parseHex(hex) {
@@ -1156,9 +1157,9 @@ if (electionForm) {
     setBusy(electionForm, true);
     setStatus(electionForm, 'saving...');
     try {
-      content = await send('PUT', `/api/admin/elections/${currentElectionSlug}`, data, p => setStatus(electionForm, `uploading... ${Math.round(p * 100)}%`));
-      fillElection(content.elections[currentElectionSlug] || {});
-      populateElectionSelect(content.elections || {});
+      content = await send('PUT', `/api/admin/elections/${currentElectionSlug}?u=${currentUniverse}`, data, p => setStatus(electionForm, `uploading... ${Math.round(p * 100)}%`));
+      fillElection(uni().elections[currentElectionSlug] || {});
+      populateElectionSelect(uni().elections || {});
       setStatus(electionForm, 'saved ✓');
     } catch (err) {
       setStatus(electionForm, err.message, true);
@@ -1221,7 +1222,7 @@ function selectCensus(year) {
   }
   censusEditor.hidden = false;
   censusEditorTitle.textContent = year + ' Census';
-  const data = content.censusData[year];
+  const data = uni().censusData[year];
   censusStateGrid.innerHTML = '';
   STATE_ORDER.forEach(st => {
     const div = document.createElement('div');
@@ -1252,16 +1253,16 @@ if (createCensusBtn) {
   createCensusBtn.addEventListener('click', () => {
     const year = newCensusYear.value.trim().replace(/\D/g, '').slice(0, 4);
     if (!year || year.length !== 4) return;
-    if (content.censusData[year]) {
+    if (uni().censusData[year]) {
       censusYearSelect.value = year;
       selectCensus(year);
       return;
     }
     // Copy from most recent existing census, or use empty
-    const years = Object.keys(content.censusData).sort();
-    const base = years.length ? content.censusData[years[years.length - 1]] : {};
-    content.censusData[year] = { ...base };
-    populateCensusSelect(content.censusData);
+    const years = Object.keys(uni().censusData).sort();
+    const base = years.length ? uni().censusData[years[years.length - 1]] : {};
+    uni().censusData[year] = { ...base };
+    populateCensusSelect(uni().censusData);
     censusYearSelect.value = year;
     selectCensus(year);
     newCensusYear.value = '';
@@ -1273,9 +1274,9 @@ if (deleteCensusBtn) {
     if (!currentCensusYear) return;
     if (!confirm(`Delete ${currentCensusYear} census? This cannot be undone.`)) return;
     try {
-      content = await send('DELETE', `/api/admin/census/${currentCensusYear}`);
+      content = await send('DELETE', `/api/admin/census/${currentCensusYear}?u=${currentUniverse}`);
       currentCensusYear = '';
-      populateCensusSelect(content.censusData || {});
+      populateCensusSelect(uni().censusData || {});
     } catch (err) { alert(err.message); }
   });
 }
@@ -1296,8 +1297,8 @@ if (saveCensusBtn) {
     censusStatus.textContent = 'saving...';
     censusStatus.classList.remove('error');
     try {
-      content = await send('PUT', `/api/admin/census/${currentCensusYear}`, data);
-      populateCensusSelect(content.censusData || {});
+      content = await send('PUT', `/api/admin/census/${currentCensusYear}?u=${currentUniverse}`, data);
+      populateCensusSelect(uni().censusData || {});
       censusStatus.textContent = 'saved ✓';
       censusStatus.classList.remove('error');
     } catch (err) {
@@ -1437,11 +1438,11 @@ function fillWikiPage(page) {
 
 function selectWikiPage(slug) {
   currentWikiSlug = slug;
-  if (!slug || !content.wikiPages?.[slug]) {
+  if (!slug || !uni().wikiPages?.[slug]) {
     wikiForm.hidden = true;
     return;
   }
-  fillWikiPage(content.wikiPages[slug]);
+  fillWikiPage(uni().wikiPages[slug]);
 }
 
 if (wikiSlugSelect) {
@@ -1452,10 +1453,10 @@ if (createWikiBtn) {
   createWikiBtn.addEventListener('click', () => {
     const slug = newWikiSlug.value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').slice(0, 80);
     if (!slug) return;
-    if (!content.wikiPages) content.wikiPages = {};
-    if (content.wikiPages[slug]) { wikiSlugSelect.value = slug; selectWikiPage(slug); return; }
-    content.wikiPages[slug] = { name: '', lead: '', offices: [], sections: [] };
-    populateWikiSelect(content.wikiPages);
+    if (!uni().wikiPages) uni().wikiPages = {};
+    if (uni().wikiPages[slug]) { wikiSlugSelect.value = slug; selectWikiPage(slug); return; }
+    uni().wikiPages[slug] = { name: '', lead: '', offices: [], sections: [] };
+    populateWikiSelect(uni().wikiPages);
     wikiSlugSelect.value = slug;
     selectWikiPage(slug);
     newWikiSlug.value = '';
@@ -1467,9 +1468,9 @@ if (deleteWikiBtn) {
     if (!currentWikiSlug) return;
     if (!confirm(`Delete wiki page "${currentWikiSlug}"? This cannot be undone.`)) return;
     try {
-      content = await send('DELETE', `/api/admin/wiki/${currentWikiSlug}`);
+      content = await send('DELETE', `/api/admin/wiki/${currentWikiSlug}?u=${currentUniverse}`);
       currentWikiSlug = '';
-      populateWikiSelect(content.wikiPages || {});
+      populateWikiSelect(uni().wikiPages || {});
       wikiForm.hidden = true;
     } catch (err) { alert(err.message); }
   });
@@ -1546,9 +1547,9 @@ if (wikiForm) {
 
     setStatus(wikiForm, 'saving...');
     try {
-      content = await send('PUT', `/api/admin/wiki/${currentWikiSlug}`, data);
-      fillWikiPage(content.wikiPages[currentWikiSlug] || {});
-      populateWikiSelect(content.wikiPages || {});
+      content = await send('PUT', `/api/admin/wiki/${currentWikiSlug}?u=${currentUniverse}`, data);
+      fillWikiPage(uni().wikiPages[currentWikiSlug] || {});
+      populateWikiSelect(uni().wikiPages || {});
       setStatus(wikiForm, 'saved ✓');
     } catch (err) {
       setStatus(wikiForm, err.message, true);
@@ -1600,8 +1601,8 @@ if (saveHlLinksBtn) {
     hlLinksStatus.textContent = 'saving...';
     hlLinksStatus.style.color = '';
     try {
-      content = await send('PUT', '/api/admin/highlight-links', links);
-      populateHighlightLinks(content.highlightLinks || {});
+      content = await send('PUT', `/api/admin/highlight-links?u=${currentUniverse}`, links);
+      populateHighlightLinks(uni().highlightLinks || {});
       hlLinksStatus.textContent = 'saved ✓';
     } catch (err) {
       hlLinksStatus.textContent = err.message;
@@ -2056,11 +2057,11 @@ function fillTplPage(page) {
 
 function selectTplPage(slug) {
   currentTplSlug = slug;
-  if (!slug || !content.templatePages?.[slug]) {
+  if (!slug || !uni().templatePages?.[slug]) {
     if (tplForm) tplForm.hidden = true;
     return;
   }
-  fillTplPage(content.templatePages[slug]);
+  fillTplPage(uni().templatePages[slug]);
 }
 
 if (tplSlugSelect) {
@@ -2071,10 +2072,10 @@ if (createTplBtn) {
   createTplBtn.addEventListener('click', () => {
     const slug = newTplSlug.value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').slice(0, 80);
     if (!slug) return;
-    if (!content.templatePages) content.templatePages = {};
-    if (content.templatePages[slug]) { tplSlugSelect.value = slug; selectTplPage(slug); return; }
-    content.templatePages[slug] = { title: '', lead: '', columns: [], rows: [], sections: [] };
-    populateTplSelect(content.templatePages);
+    if (!uni().templatePages) uni().templatePages = {};
+    if (uni().templatePages[slug]) { tplSlugSelect.value = slug; selectTplPage(slug); return; }
+    uni().templatePages[slug] = { title: '', lead: '', columns: [], rows: [], sections: [] };
+    populateTplSelect(uni().templatePages);
     tplSlugSelect.value = slug;
     selectTplPage(slug);
     newTplSlug.value = '';
@@ -2086,9 +2087,9 @@ if (deleteTplBtn) {
     if (!currentTplSlug) return;
     if (!confirm(`Delete list page "${currentTplSlug}"? This cannot be undone.`)) return;
     try {
-      content = await send('DELETE', `/api/admin/template/${currentTplSlug}`);
+      content = await send('DELETE', `/api/admin/template/${currentTplSlug}?u=${currentUniverse}`);
       currentTplSlug = '';
-      populateTplSelect(content.templatePages || {});
+      populateTplSelect(uni().templatePages || {});
       if (tplForm) tplForm.hidden = true;
     } catch (err) { alert(err.message); }
   });
@@ -2225,9 +2226,9 @@ if (tplForm) {
 
     setStatus(tplForm, 'saving...');
     try {
-      content = await send('PUT', `/api/admin/template/${currentTplSlug}`, data);
-      fillTplPage(content.templatePages[currentTplSlug] || {});
-      populateTplSelect(content.templatePages || {});
+      content = await send('PUT', `/api/admin/template/${currentTplSlug}?u=${currentUniverse}`, data);
+      fillTplPage(uni().templatePages[currentTplSlug] || {});
+      populateTplSelect(uni().templatePages || {});
       setStatus(tplForm, 'saved ✓');
     } catch (err) {
       setStatus(tplForm, err.message, true);
@@ -2720,6 +2721,75 @@ function renderProducers() {
   producerCard.hidden = names.size === 0;
 }
 
+// ---------- Universes ----------
+
+function uni() { return (content.universes || [])[currentUniverse] || {}; }
+
+function populateUniverseSelect() {
+  const sel = document.getElementById('universe-select');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  (content.universes || []).forEach((u, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = u.name || `Universe ${i + 1}`;
+    sel.append(opt);
+  });
+  sel.value = currentUniverse;
+}
+
+function loadUniverseData() {
+  const u = uni();
+  populateElectionSelect(u.elections || {});
+  populateCensusSelect(u.censusData || {});
+  populateWikiSelect(u.wikiPages || {});
+  populateTplSelect(u.templatePages || {});
+  populateHighlightLinks(u.highlightLinks || {});
+}
+
+document.getElementById('universe-select').addEventListener('change', e => {
+  currentUniverse = parseInt(e.target.value) || 0;
+  loadUniverseData();
+});
+
+document.getElementById('create-universe-btn').addEventListener('click', async () => {
+  const nameInput = document.getElementById('new-universe-name');
+  const name = nameInput.value.trim() || `Universe ${(content.universes || []).length + 1}`;
+  content = await send('POST', '/api/admin/universes', { name });
+  currentUniverse = content.universes.length - 1;
+  populateUniverseSelect();
+  loadUniverseData();
+  nameInput.value = '';
+});
+
+document.getElementById('clone-universe-btn').addEventListener('click', async () => {
+  const nameInput = document.getElementById('new-universe-name');
+  const name = nameInput.value.trim() || `${uni().name} (copy)`;
+  content = await send('POST', '/api/admin/universes', { name, cloneFrom: currentUniverse });
+  currentUniverse = content.universes.length - 1;
+  populateUniverseSelect();
+  loadUniverseData();
+  nameInput.value = '';
+});
+
+document.getElementById('rename-universe-btn').addEventListener('click', async () => {
+  const nameInput = document.getElementById('new-universe-name');
+  const name = nameInput.value.trim();
+  if (!name) return alert('Enter a name in the text field first');
+  content = await send('PUT', `/api/admin/universes/${currentUniverse}`, { name });
+  populateUniverseSelect();
+  nameInput.value = '';
+});
+
+document.getElementById('delete-universe-btn').addEventListener('click', async () => {
+  if ((content.universes || []).length <= 1) return alert('Cannot delete the last universe');
+  if (!confirm(`Delete "${uni().name}"? This cannot be undone.`)) return;
+  content = await send('DELETE', `/api/admin/universes/${currentUniverse}`);
+  currentUniverse = 0;
+  populateUniverseSelect();
+  loadUniverseData();
+});
+
 // ---------- Load ----------
 
 fetch('/api/content', { cache: 'no-store' })
@@ -2731,10 +2801,7 @@ fetch('/api/content', { cache: 'no-store' })
     renderBeats(content.beats);
     renderArt(content.art || []);
     renderClipsAdmin(content.clips || []);
-    populateElectionSelect(content.elections || {});
-    populateCensusSelect(content.censusData || {});
-    populateWikiSelect(content.wikiPages || {});
-    populateTplSelect(content.templatePages || {});
-    populateHighlightLinks(content.highlightLinks || {});
+    populateUniverseSelect();
+    loadUniverseData();
     renderFcAdmin();
   });

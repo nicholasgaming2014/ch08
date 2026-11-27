@@ -2,6 +2,8 @@
 const PAGES = ['home', 'beats', 'art', 'clips', 'election', 'wiki', 'fc', 'contact'];
 const pages = document.querySelectorAll('.page');
 const pageLinks = document.querySelectorAll('.menu-link[href^="/#"]');
+let currentPublicUniverse = 0;
+let allUniverses = [];
 
 function showPage() {
   const hash = location.hash.slice(1);
@@ -15,14 +17,19 @@ function showPage() {
     l.classList.toggle('active', linkId === id || (id === 'election' && linkId === 'wiki') || (id === 'wiki' && linkId === 'wiki'));
   });
   if (id === 'beats') requestAnimationFrame(() => players.forEach(p => p.draw()));
-  if (id === 'election' && window._electionsData) renderElectionPage(window._electionsData, hash, window._censusData);
+  if (id === 'election') {
+    const u = allUniverses[currentPublicUniverse] || {};
+    if (u.elections) renderElectionPage(u.elections, hash, u.censusData);
+  }
   if (id === 'wiki') {
+    buildUniverseTabs();
+    const u = allUniverses[currentPublicUniverse] || {};
     if (hash.startsWith('tpl-')) {
-      if (window._templatePages) renderTemplatePage(window._templatePages, hash);
+      if (u.templatePages) renderTemplatePage(u.templatePages, hash);
     } else if (hash.startsWith('wiki-')) {
-      if (window._wikiPages) renderWikiPage(window._wikiPages, hash);
+      if (u.wikiPages) renderWikiPage(u.wikiPages, hash);
     } else {
-      renderWikiIndex(window._wikiPages || {}, window._electionsData || {}, window._templatePages || {});
+      renderWikiIndex(u.wikiPages || {}, u.elections || {}, u.templatePages || {});
     }
   }
 }
@@ -1389,6 +1396,28 @@ function renderBeats(beats, pictures = {}) {
 
 window.addEventListener('resize', () => players.forEach(p => p.draw()));
 
+// ---------- Universe Tabs ----------
+
+function buildUniverseTabs() {
+  const nav = document.getElementById('universe-tabs');
+  if (!nav) return;
+  if (allUniverses.length <= 1) { nav.hidden = true; return; }
+  nav.hidden = false;
+  nav.innerHTML = '';
+  allUniverses.forEach((u, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'uni-tab' + (i === currentPublicUniverse ? ' active' : '');
+    btn.textContent = u.name || `Universe ${i + 1}`;
+    btn.addEventListener('click', () => {
+      if (i === currentPublicUniverse) return;
+      currentPublicUniverse = i;
+      window._highlightLinks = u.highlightLinks || {};
+      location.hash = '#wiki';
+    });
+    nav.append(btn);
+  });
+}
+
 // ---------- Wiki Pages ----------
 
 function renderWikiIndex(pages, elections, templates) {
@@ -1997,16 +2026,19 @@ fetch('/api/content')
     renderArt(content.art || []);
     window._clipData = content.clips || [];
     renderClips(window._clipData);
-    window._electionsData = content.elections || {};
-    window._censusData = content.censusData || {};
-    window._wikiPages = content.wikiPages || {};
-    window._templatePages = content.templatePages || {};
-    window._highlightLinks = content.highlightLinks || {};
-    renderElectionPage(window._electionsData, location.hash.slice(1));
+    allUniverses = content.universes || [];
+    if (!allUniverses.length) {
+      allUniverses = [{ name: 'Universe 1', wikiPages: content.wikiPages || {}, templatePages: content.templatePages || {}, highlightLinks: content.highlightLinks || {}, elections: content.elections || {}, censusData: content.censusData || {} }];
+    }
+    const u = allUniverses[currentPublicUniverse] || allUniverses[0] || {};
+    window._highlightLinks = u.highlightLinks || {};
+    const uElections = u.elections || {};
+    renderElectionPage(uElections, location.hash.slice(1), u.censusData);
     const h = location.hash.slice(1);
-    if (h.startsWith('tpl-')) renderTemplatePage(window._templatePages, h);
-    else if (h.startsWith('wiki-')) renderWikiPage(window._wikiPages, h);
-    else if (h === 'wiki' || h === '' || !h.startsWith('election-')) renderWikiIndex(window._wikiPages, window._electionsData, window._templatePages);
+    if (h.startsWith('tpl-')) renderTemplatePage(u.templatePages || {}, h);
+    else if (h.startsWith('wiki-')) renderWikiPage(u.wikiPages || {}, h);
+    else if (h === 'wiki' || h === '' || !h.startsWith('election-')) renderWikiIndex(u.wikiPages || {}, uElections, u.templatePages || {});
+    buildUniverseTabs();
     if (content.fc) fcData = content.fc;
     renderFc();
     renderBeats(content.beats, content.producers);

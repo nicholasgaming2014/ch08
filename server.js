@@ -44,6 +44,7 @@ const DEFAULT_CONTENT = {
   wikiPages: {},
   templatePages: {},
   highlightLinks: {},
+  universes: [],
 };
 
 const CENSUS_2020 = {AL:9,AK:3,AZ:11,AR:6,CA:54,CO:10,CT:7,DE:3,FL:30,GA:16,HI:4,ID:4,IL:19,IN:11,IA:6,KS:6,KY:8,LA:8,ME:4,MD:10,MA:11,MI:15,MN:10,MS:6,MO:10,MT:4,NE:5,NV:6,NH:4,NJ:14,NM:5,NY:28,NC:16,ND:3,OH:17,OK:7,OR:8,PA:19,RI:4,SC:9,SD:3,TN:11,TX:40,UT:6,VT:3,VA:13,WA:12,WV:4,WI:10,WY:3,DC:3};
@@ -76,6 +77,41 @@ function withProducerList(beat) {
   return { ...rest, producers: producer ? [producer] : [] };
 }
 
+function defaultUniverse(name) {
+  return { name: name || 'Universe 1', wikiPages: {}, templatePages: {}, highlightLinks: {}, elections: {}, censusData: {} };
+}
+
+function loadUniverse(saved) {
+  const u = defaultUniverse(saved.name);
+  if (saved.wikiPages && typeof saved.wikiPages === 'object') {
+    for (const [slug, page] of Object.entries(saved.wikiPages)) {
+      if (page && typeof page === 'object') u.wikiPages[slug] = page;
+    }
+  }
+  if (saved.templatePages && typeof saved.templatePages === 'object') {
+    for (const [slug, page] of Object.entries(saved.templatePages)) {
+      if (page && typeof page === 'object') u.templatePages[slug] = page;
+    }
+  }
+  if (saved.highlightLinks && typeof saved.highlightLinks === 'object') {
+    u.highlightLinks = saved.highlightLinks;
+  }
+  if (saved.elections && typeof saved.elections === 'object') {
+    for (const [slug, e] of Object.entries(saved.elections)) {
+      u.elections[slug] = loadElection(e);
+    }
+  }
+  if (saved.censusData && typeof saved.censusData === 'object') {
+    for (const [year, data] of Object.entries(saved.censusData)) {
+      if (data && typeof data === 'object') u.censusData[year] = data;
+    }
+  }
+  if (Object.keys(u.censusData).length === 0) {
+    u.censusData['2020'] = { ...CENSUS_2020 };
+  }
+  return u;
+}
+
 function loadContent() {
   const content = structuredClone(DEFAULT_CONTENT);
   try {
@@ -94,37 +130,61 @@ function loadContent() {
       if (Array.isArray(saved.fc?.[table])) content.fc[table] = saved.fc[table];
     });
     if (Array.isArray(saved.clips)) content.clips = saved.clips;
-    // Migrate old single election → elections map
-    if (saved.elections && typeof saved.elections === 'object') {
-      for (const [slug, e] of Object.entries(saved.elections)) {
-        content.elections[slug] = loadElection(e);
+
+    // Load universes
+    if (Array.isArray(saved.universes) && saved.universes.length) {
+      content.universes = saved.universes.slice(0, 20).map(u => loadUniverse(u));
+    } else {
+      // Migrate top-level wiki data into universe 0
+      const u0 = defaultUniverse('Universe 1');
+      if (saved.elections && typeof saved.elections === 'object') {
+        for (const [slug, e] of Object.entries(saved.elections)) {
+          u0.elections[slug] = loadElection(e);
+        }
+      } else if (saved.election && typeof saved.election === 'object' && saved.election.title) {
+        const slug = (saved.election.title.match(/\d{4}/) || ['default'])[0];
+        u0.elections[slug] = loadElection(saved.election);
       }
-    } else if (saved.election && typeof saved.election === 'object' && saved.election.title) {
-      const slug = (saved.election.title.match(/\d{4}/) || ['default'])[0];
-      content.elections[slug] = loadElection(saved.election);
-    }
-    if (saved.censusData && typeof saved.censusData === 'object') {
-      for (const [year, data] of Object.entries(saved.censusData)) {
-        if (data && typeof data === 'object') content.censusData[year] = data;
+      if (saved.censusData && typeof saved.censusData === 'object') {
+        for (const [year, data] of Object.entries(saved.censusData)) {
+          if (data && typeof data === 'object') u0.censusData[year] = data;
+        }
       }
-    }
-    if (saved.wikiPages && typeof saved.wikiPages === 'object') {
-      for (const [slug, page] of Object.entries(saved.wikiPages)) {
-        if (page && typeof page === 'object') content.wikiPages[slug] = page;
+      if (saved.wikiPages && typeof saved.wikiPages === 'object') {
+        for (const [slug, page] of Object.entries(saved.wikiPages)) {
+          if (page && typeof page === 'object') u0.wikiPages[slug] = page;
+        }
       }
-    }
-    if (saved.templatePages && typeof saved.templatePages === 'object') {
-      for (const [slug, page] of Object.entries(saved.templatePages)) {
-        if (page && typeof page === 'object') content.templatePages[slug] = page;
+      if (saved.templatePages && typeof saved.templatePages === 'object') {
+        for (const [slug, page] of Object.entries(saved.templatePages)) {
+          if (page && typeof page === 'object') u0.templatePages[slug] = page;
+        }
       }
+      if (saved.highlightLinks && typeof saved.highlightLinks === 'object') {
+        u0.highlightLinks = saved.highlightLinks;
+      }
+      if (Object.keys(u0.censusData).length === 0) {
+        u0.censusData['2020'] = { ...CENSUS_2020 };
+      }
+      content.universes = [u0];
     }
-    if (saved.highlightLinks && typeof saved.highlightLinks === 'object') {
-      content.highlightLinks = saved.highlightLinks;
-    }
+
+    // Keep top-level aliases pointing at universe 0 for backward compat
+    content.elections = content.universes[0].elections;
+    content.censusData = content.universes[0].censusData;
+    content.wikiPages = content.universes[0].wikiPages;
+    content.templatePages = content.universes[0].templatePages;
+    content.highlightLinks = content.universes[0].highlightLinks;
   } catch {}
-  // Seed 2020 census if no census data exists
-  if (Object.keys(content.censusData).length === 0) {
-    content.censusData['2020'] = { ...CENSUS_2020 };
+  // Ensure at least one universe exists
+  if (!content.universes.length) {
+    content.universes = [defaultUniverse('Universe 1')];
+    content.universes[0].censusData['2020'] = { ...CENSUS_2020 };
+    content.elections = content.universes[0].elections;
+    content.censusData = content.universes[0].censusData;
+    content.wikiPages = content.universes[0].wikiPages;
+    content.templatePages = content.universes[0].templatePages;
+    content.highlightLinks = content.universes[0].highlightLinks;
   }
   return content;
 }
@@ -775,6 +835,59 @@ app.delete('/api/admin/clips/:id', requireAdminApi, async (req, res) => {
   res.json(content);
 });
 
+// ---------- Universes ----------
+
+function getUniverse(req, res) {
+  const idx = parseInt(req.query.u) || 0;
+  if (idx < 0 || idx >= content.universes.length) {
+    res.status(400).json({ error: 'invalid universe index' });
+    return null;
+  }
+  return content.universes[idx];
+}
+
+app.post('/api/admin/universes', requireAdminApi, express.json(), async (req, res) => {
+  if (content.universes.length >= 20) return res.status(400).json({ error: 'max 20 universes' });
+  const body = req.body || {};
+  const name = text(body.name || `Universe ${content.universes.length + 1}`, 100);
+  const cloneFrom = parseInt(body.cloneFrom);
+  let u;
+  if (!isNaN(cloneFrom) && cloneFrom >= 0 && cloneFrom < content.universes.length) {
+    u = structuredClone(content.universes[cloneFrom]);
+    u.name = name;
+  } else {
+    u = defaultUniverse(name);
+    u.censusData['2020'] = { ...CENSUS_2020 };
+  }
+  content.universes.push(u);
+  await saveContent();
+  res.json(content);
+});
+
+app.put('/api/admin/universes/:idx', requireAdminApi, express.json(), async (req, res) => {
+  const idx = parseInt(req.params.idx);
+  if (isNaN(idx) || idx < 0 || idx >= content.universes.length) return res.status(400).json({ error: 'invalid index' });
+  const body = req.body || {};
+  if (body.name) content.universes[idx].name = text(body.name, 100);
+  await saveContent();
+  res.json(content);
+});
+
+app.delete('/api/admin/universes/:idx', requireAdminApi, async (req, res) => {
+  const idx = parseInt(req.params.idx);
+  if (isNaN(idx) || idx < 0 || idx >= content.universes.length) return res.status(400).json({ error: 'invalid index' });
+  if (content.universes.length <= 1) return res.status(400).json({ error: 'cannot delete last universe' });
+  content.universes.splice(idx, 1);
+  // Re-alias top-level to universe 0
+  content.elections = content.universes[0].elections;
+  content.censusData = content.universes[0].censusData;
+  content.wikiPages = content.universes[0].wikiPages;
+  content.templatePages = content.universes[0].templatePages;
+  content.highlightLinks = content.universes[0].highlightLinks;
+  await saveContent();
+  res.json(content);
+});
+
 // ---------- Election ----------
 
 app.put('/api/admin/elections/:slug', requireAdminApi, upload.fields([
@@ -783,8 +896,9 @@ app.put('/api/admin/elections/:slug', requireAdminApi, upload.fields([
 ]), async (req, res) => {
   const slug = req.params.slug.replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
   if (!slug) return res.status(400).json({ error: 'invalid slug' });
+  const uni = getUniverse(req, res); if (!uni) return;
   const body = req.body || {};
-  const existing = content.elections[slug] || defaultElection();
+  const existing = uni.elections[slug] || defaultElection();
   const oldMap = existing.mapImage;
   const oldCandidateImages = (existing.candidates || []).map(c => c.image).filter(Boolean);
 
@@ -823,7 +937,7 @@ app.put('/api/admin/elections/:slug', requireAdminApi, upload.fields([
   if (typeof stateColors !== 'object' || Array.isArray(stateColors)) stateColors = {};
 
   const mapFile = req.files?.mapImage?.[0];
-  content.elections[slug] = {
+  uni.elections[slug] = {
     title: text(body.title, 300),
     lead: text(body.lead, 10000),
     highlightWords: text(body.highlightWords, 2000),
@@ -843,29 +957,31 @@ app.put('/api/admin/elections/:slug', requireAdminApi, upload.fields([
   };
   await saveContent();
 
-  if (oldMap && oldMap !== content.elections[slug].mapImage) await removeUpload(oldMap);
-  const newImages = new Set(content.elections[slug].candidates.map(c => c.image).filter(Boolean));
+  if (oldMap && oldMap !== uni.elections[slug].mapImage) await removeUpload(oldMap);
+  const newImages = new Set(uni.elections[slug].candidates.map(c => c.image).filter(Boolean));
   for (const url of oldCandidateImages) {
     if (!newImages.has(url)) await removeUpload(url);
   }
-  await removeRequestFiles(req, [content.elections[slug].mapImage, ...newImages]);
+  await removeRequestFiles(req, [uni.elections[slug].mapImage, ...newImages]);
   res.json(content);
 });
 
 app.delete('/api/admin/elections/:slug', requireAdminApi, async (req, res) => {
+  const uni = getUniverse(req, res); if (!uni) return;
   const slug = req.params.slug.replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
-  const election = content.elections[slug];
+  const election = uni.elections[slug];
   if (!election) return res.status(404).json({ error: 'not found' });
   if (election.mapImage) await removeUpload(election.mapImage);
   for (const c of election.candidates || []) {
     if (c.image) await removeUpload(c.image);
   }
-  delete content.elections[slug];
+  delete uni.elections[slug];
   await saveContent();
   res.json(content);
 });
 
 app.put('/api/admin/census/:year', requireAdminApi, express.json(), async (req, res) => {
+  const uni = getUniverse(req, res); if (!uni) return;
   const year = req.params.year.replace(/\D/g, '').slice(0, 4);
   if (!year || year.length !== 4) return res.status(400).json({ error: 'invalid year' });
   const data = req.body;
@@ -876,15 +992,16 @@ app.put('/api/admin/census/:year', requireAdminApi, express.json(), async (req, 
     const n = parseInt(ev);
     if (s && !isNaN(n) && n >= 0) cleaned[s] = n;
   }
-  content.censusData[year] = cleaned;
+  uni.censusData[year] = cleaned;
   await saveContent();
   res.json(content);
 });
 
 app.delete('/api/admin/census/:year', requireAdminApi, async (req, res) => {
+  const uni = getUniverse(req, res); if (!uni) return;
   const year = req.params.year.replace(/\D/g, '').slice(0, 4);
-  if (!content.censusData[year]) return res.status(404).json({ error: 'not found' });
-  delete content.censusData[year];
+  if (!uni.censusData[year]) return res.status(404).json({ error: 'not found' });
+  delete uni.censusData[year];
   await saveContent();
   res.json(content);
 });
@@ -897,8 +1014,9 @@ app.put('/api/admin/wiki/:slug', requireAdminApi, upload.fields([
 ]), async (req, res) => {
   const slug = req.params.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase().slice(0, 80);
   if (!slug) return res.status(400).json({ error: 'invalid slug' });
+  const uni = getUniverse(req, res); if (!uni) return;
   const body = req.body || {};
-  const existing = content.wikiPages[slug] || {};
+  const existing = uni.wikiPages[slug] || {};
   const oldPhoto = existing.photo;
 
   const offices = JSON.parse(body.offices || '[]').slice(0, 20).map(o => ({
@@ -926,7 +1044,7 @@ app.put('/api/admin/wiki/:slug', requireAdminApi, upload.fields([
     degree: text(e.degree, 300),
   }));
 
-  content.wikiPages[slug] = {
+  uni.wikiPages[slug] = {
     name: text(body.name, 300),
     photoCaption: text(body.photoCaption, 500),
     photo,
@@ -951,11 +1069,12 @@ app.put('/api/admin/wiki/:slug', requireAdminApi, upload.fields([
 });
 
 app.delete('/api/admin/wiki/:slug', requireAdminApi, async (req, res) => {
+  const uni = getUniverse(req, res); if (!uni) return;
   const slug = req.params.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase().slice(0, 80);
-  const page = content.wikiPages[slug];
+  const page = uni.wikiPages[slug];
   if (!page) return res.status(404).json({ error: 'not found' });
   if (page.photo) await removeUpload(page.photo);
-  delete content.wikiPages[slug];
+  delete uni.wikiPages[slug];
   await saveContent();
   res.json(content);
 });
@@ -963,6 +1082,7 @@ app.delete('/api/admin/wiki/:slug', requireAdminApi, async (req, res) => {
 // ---------- Highlight Links ----------
 
 app.put('/api/admin/highlight-links', requireAdminApi, express.json(), async (req, res) => {
+  const uni = getUniverse(req, res); if (!uni) return;
   const links = req.body;
   if (!links || typeof links !== 'object' || Array.isArray(links)) {
     return res.status(400).json({ error: 'expected object' });
@@ -973,7 +1093,7 @@ app.put('/api/admin/highlight-links', requireAdminApi, express.json(), async (re
     const u = String(url).trim().slice(0, 500);
     if (w && u) clean[w] = u;
   }
-  content.highlightLinks = clean;
+  uni.highlightLinks = clean;
   await saveContent();
   res.json(content);
 });
@@ -986,8 +1106,9 @@ app.put('/api/admin/template/:slug', requireAdminApi, upload.fields([
 ]), async (req, res) => {
   const slug = req.params.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase().slice(0, 80);
   if (!slug) return res.status(400).json({ error: 'invalid slug' });
+  const uni = getUniverse(req, res); if (!uni) return;
   const body = req.body || {};
-  const existing = content.templatePages[slug] || {};
+  const existing = uni.templatePages[slug] || {};
   const oldSidebarImage = existing.sidebarImage;
 
   const columns = JSON.parse(body.columns || '[]').slice(0, 20).map(c => ({
@@ -1023,7 +1144,7 @@ app.put('/api/admin/template/:slug', requireAdminApi, upload.fields([
     });
   });
 
-  content.templatePages[slug] = {
+  uni.templatePages[slug] = {
     title: text(body.title, 500),
     lead: text(body.lead, 20000),
     highlightWords: text(body.highlightWords, 2000),
@@ -1044,11 +1165,12 @@ app.put('/api/admin/template/:slug', requireAdminApi, upload.fields([
 });
 
 app.delete('/api/admin/template/:slug', requireAdminApi, async (req, res) => {
+  const uni = getUniverse(req, res); if (!uni) return;
   const slug = req.params.slug.replace(/[^a-z0-9_-]/gi, '').toLowerCase().slice(0, 80);
-  const page = content.templatePages[slug];
+  const page = uni.templatePages[slug];
   if (!page) return res.status(404).json({ error: 'not found' });
   if (page.sidebarImage) await removeUpload(page.sidebarImage);
-  delete content.templatePages[slug];
+  delete uni.templatePages[slug];
   await saveContent();
   res.json(content);
 });

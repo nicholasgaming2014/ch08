@@ -192,6 +192,15 @@
 
     <!-- Wikipedia -->
     <section id="panel-wikipedia" class="admin-panel" hidden>
+      <div class="admin-card" style="margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <label style="font-weight:600;font-size:14px">Universe:</label>
+        <select id="universe-select" style="flex:1;min-width:160px;max-width:300px;padding:6px 8px;font-size:14px;border:1px solid #a2a9b1;border-radius:4px"></select>
+        <input type="text" id="new-universe-name" maxlength="100" placeholder="new universe name" style="width:160px;padding:6px 8px;font-size:14px;border:1px solid #a2a9b1;border-radius:4px">
+        <button type="button" id="create-universe-btn" class="button secondary" style="white-space:nowrap">+ new</button>
+        <button type="button" id="clone-universe-btn" class="button secondary" style="white-space:nowrap">clone current</button>
+        <button type="button" id="rename-universe-btn" class="button secondary" style="white-space:nowrap">rename</button>
+        <button type="button" id="delete-universe-btn" class="button secondary" style="white-space:nowrap;color:#d33">delete</button>
+      </div>
       <nav class="admin-subtabs" aria-label="Wikipedia sections">
         <a href="#wiki-pages" class="subtab active" data-subtab="wiki-pages">wiki pages</a>
         <a href="#wiki-templates" class="subtab" data-subtab="wiki-templates">list pages</a>
