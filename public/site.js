@@ -423,15 +423,14 @@ function radioPlayAt(station, songs, durations, baseSeed, order, orderPos, seek,
   if (radioAudio) { radioAudio.pause(); radioAudio = null; }
   radioAudio = new Audio(song.audio);
   radioAudio.volume = section.querySelector('.radio-vol-slider').value / 100;
-  radioAudio.currentTime = seek;
 
   radioAudio.addEventListener('ended', () => {
     if (radioStation !== station) return;
-    const nowSec = Date.now() / 1000;
-    const schedule = radioGetSchedule(songs, durations, baseSeed, nowSec);
-    if (schedule) {
-      radioPlayAt(station, songs, durations, baseSeed, schedule.order, schedule.orderPos, schedule.seek, stations);
-    }
+    const nextPos = (orderPos + 1) % order.length;
+    const nextOrder = nextPos === 0
+      ? radioSeededShuffle(songs.length, (baseSeed + Date.now()) >>> 0)
+      : order;
+    radioPlayAt(station, songs, durations, baseSeed, nextOrder, nextPos === 0 ? 0 : nextPos, 0, stations);
   });
 
   const trackEl = detail.querySelector('.radio-detail-track');
@@ -501,7 +500,7 @@ async function selectRadioStation(idx, stations) {
     const nowSec = Date.now() / 1000;
     const schedule = radioGetSchedule(songs, radioDurations, baseSeed, nowSec);
     if (schedule) {
-      radioPlayAt(s, songs, radioDurations, baseSeed, schedule.order, schedule.orderPos, schedule.seek, stations);
+      radioPlayAt(s, songs, radioDurations, baseSeed, schedule.order, schedule.orderPos, 0, stations);
     }
   } else {
     detail.querySelector('.radio-detail-track').textContent = 'no songs yet';
