@@ -2309,8 +2309,8 @@ h2 {
 .tpl-col-chip:hover { opacity:0.85; }
 
 /* ---- Radio Player (Split Panel) ---- */
-.radio-player-wrap { width: 75%; max-width: 1200px; margin: 24px auto 0; }
-.radio-split { display: grid; grid-template-columns: 260px 1fr; border: 1px solid #222; height: 480px; }
+.radio-player-wrap { width: 100%; margin: 24px auto 0; }
+.radio-split { display: grid; grid-template-columns: 260px 1fr; border: 1px solid #222; height: calc(100vh - 180px); min-height: 400px; }
 .radio-list { border-right: 1px solid #222; display: flex; flex-direction: column; overflow-y: auto; }
 .radio-list-header { padding: 14px 16px; border-bottom: 1px solid #222; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.4; }
 .radio-station-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #111; transition: background 0.15s; }
@@ -2329,10 +2329,11 @@ h2 {
 @keyframes radioEq { 0% { transform: scaleY(0.3); } 100% { transform: scaleY(1); } }
 
 .radio-detail { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; text-align: center; }
-.radio-detail-art { width: 180px; height: 180px; margin-bottom: 24px; display: flex; align-items: center; justify-content: center; font-size: 48px; color: #fff; background: #1a1a1a; }
+.radio-detail-art { width: 240px; height: 240px; margin-bottom: 24px; display: flex; align-items: center; justify-content: center; font-size: 48px; color: #fff; background: #1a1a1a; }
 .radio-detail-name { font-size: 24px; font-weight: 600; margin-bottom: 4px; }
 .radio-detail-genre { font-size: 13px; opacity: 0.4; margin-bottom: 4px; }
-.radio-detail-track { font-size: 13px; opacity: 0.5; margin-bottom: 24px; }
+.radio-detail-track { font-size: 15px; opacity: 0.6; margin-bottom: 4px; }
+.radio-detail-album { font-size: 12px; opacity: 0.35; margin-bottom: 24px; min-height: 18px; }
 .radio-controls { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
 .radio-play-btn { width: 56px; height: 56px; border-radius: 50%; background: #fff; color: #000; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .radio-play-btn svg { width: 22px; height: 22px; }

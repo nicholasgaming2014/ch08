@@ -437,6 +437,13 @@ function radioPlayAt(station, songs, durations, baseSeed, order, orderPos, seek,
   const trackEl = detail.querySelector('.radio-detail-track');
   trackEl.textContent = `${song.title}${song.artist ? ' — ' + song.artist : ''}`;
 
+  const albumEl = detail.querySelector('.radio-detail-album');
+  const albumParts = [];
+  if (song.album) albumParts.push(song.album);
+  if (song.albumArtist) albumParts.push(song.albumArtist);
+  if (song.year) albumParts.push(song.year);
+  albumEl.textContent = albumParts.join(' · ');
+
   if (song.cover) {
     const art = detail.querySelector('.radio-detail-art');
     art.style.backgroundImage = `url(${song.cover})`;
@@ -478,6 +485,7 @@ async function selectRadioStation(idx, stations) {
 
   detail.querySelector('.radio-detail-name').textContent = s.name;
   detail.querySelector('.radio-detail-genre').textContent = s.genre || '';
+  detail.querySelector('.radio-detail-album').textContent = '';
 
   if (radioAudio) { radioAudio.pause(); radioAudio = null; }
   radioPlaying = false;

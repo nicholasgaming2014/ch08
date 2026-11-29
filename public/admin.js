@@ -2864,6 +2864,8 @@ function editSong(songId) {
   form.title.value = song.title;
   form.artist.value = song.artist || '';
   form.album.value = song.album || '';
+  form.albumArtist.value = song.albumArtist || '';
+  form.year.value = song.year || '';
   form.querySelector('input[name="audio"]').value = '';
   form.querySelector('input[name="audio"]').removeAttribute('required');
   form.querySelector('input[name="cover"]').value = '';
@@ -2966,6 +2968,8 @@ document.getElementById('radio-song-form').addEventListener('submit', async e =>
     fd.append('title', form.title.value);
     fd.append('artist', form.artist.value);
     fd.append('album', form.album.value);
+    fd.append('albumArtist', form.albumArtist.value);
+    fd.append('year', form.year.value);
     const audioFile = form.querySelector('input[name="audio"]').files[0];
     if (audioFile) fd.append('audio', audioFile);
     const coverFile = form.querySelector('input[name="cover"]').files[0];
