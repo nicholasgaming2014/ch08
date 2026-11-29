@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA Universe — Electoral Map (preview)</title>
+<style>
+  body { margin:0; font-family: Helvetica Neue, Helvetica, Arial, sans-serif; color:#222; background:#fff; }
+  header { padding:16px 20px; border-bottom:1px solid #ddd; }
+  h1 { font-size:20px; margin:0; }
+  p { margin:4px 0 0; color:#666; font-size:13px; }
+  #map { max-width:1020px; margin:16px auto; padding:0 16px; }
+  svg { width:100%; height:auto; background:#fff; border:1px solid #eee; }
+</style>
+</head>
+<body>
+<header>
+  <h1>GTA Universe — Electoral Map (preview)</h1>
+  <p>Rendered from <code>/gta-states.js</code> in the shared 0 0 1020 593 coordinate space.</p>
+</header>
+<div id="map"></div>
+<script src="gta-states.js"></script>
+<script>
+(function () {
+  var data = (typeof GTA_STATES !== 'undefined') ? GTA_STATES : [];
+  var ns = 'http://www.w3.org/2000/svg';
+  var demo = ['#E48080', '#8080E4', '#d0d0d0'];
+  var svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 1020 593');
+  svg.setAttribute('xmlns', ns);
+
+  var smalls = [];
+  data.forEach(function (s, i) {
+    var color = demo[i % demo.length];
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', s.path);
+    path.setAttribute('fill', color);
+    path.setAttribute('stroke', '#fff');
+    path.setAttribute('stroke-width', '1.2');
+    svg.append(path);
+
+    var outline = document.createElementNS(ns, 'path');
+    outline.setAttribute('d', s.path);
+    outline.setAttribute('fill', 'none');
+    outline.setAttribute('stroke', '#333');
+    outline.setAttribute('stroke-width', '0.6');
+    svg.append(outline);
+
+    if (s.small) {
+      smalls.push(s);
+    } else {
+      var txt = document.createElementNS(ns, 'text');
+      txt.setAttribute('x', s.labelX);
+      txt.setAttribute('y', s.labelY);
+      txt.setAttribute('font-size', '28');
+      txt.setAttribute('font-weight', 'bold');
+      txt.setAttribute('font-family', 'Helvetica Neue, Helvetica, Arial, sans-serif');
+      txt.setAttribute('fill', '#000');
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('pointer-events', 'none');
+      txt.textContent = String(s.ev);
+      svg.append(txt);
+    }
+  });
+
+  smalls.forEach(function (s, i) {
+    var color = demo[(data.indexOf(s)) % demo.length];
+    var g = document.createElementNS(ns, 'g');
+    var rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', s.labelX - 16);
+    rect.setAttribute('y', s.labelY - 16);
+    rect.setAttribute('width', 14);
+    rect.setAttribute('height', 14);
+    rect.setAttribute('fill', color);
+    rect.setAttribute('stroke', '#000');
+    rect.setAttribute('stroke-width', '0.8');
+    var txt = document.createElementNS(ns, 'text');
+    txt.setAttribute('x', s.labelX);
+    txt.setAttribute('y', s.labelY);
+    txt.setAttribute('font-size', '22');
+    txt.setAttribute('font-family', 'Helvetica Neue, Helvetica, Arial, sans-serif');
+    txt.setAttribute('fill', '#000');
+    txt.textContent = s.abbr + ' ' + s.ev;
+    g.append(rect, txt);
+    svg.append(g);
+  });
+
+  var frames = document.createElementNS(ns, 'path');
+  frames.setAttribute('d', 'M215,493v55l36,45 M0,425h147l68,68h85l54,54v46');
+  frames.setAttribute('fill', 'none');
+  frames.setAttribute('stroke', '#a9a9a9');
+  frames.setAttribute('stroke-width', '2');
+  svg.append(frames);
+
+  document.getElementById('map').append(svg);
+})();
+</script>
+</body>
+</html>
