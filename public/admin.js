@@ -847,11 +847,17 @@ function buildMapColorPicker() {
   else if (picker.querySelector('[name="mapColor"]')) picker.querySelector('[name="mapColor"]').checked = true;
 }
 
+function mapStates(mapName) {
+  if (String(mapName).toUpperCase() === 'GTA' && typeof GTA_STATES !== 'undefined') return GTA_STATES;
+  return typeof US_STATES !== 'undefined' ? US_STATES : null;
+}
+
 function initMapEditor() {
   const svg = electionForm?.querySelector('.map-editor-svg');
-  if (!svg || typeof US_STATES === 'undefined') return;
+  const states = mapStates(uni().map);
+  if (!svg || !states) return;
   svg.innerHTML = '';
-  US_STATES.forEach(s => {
+  states.forEach(s => {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', s.path);
     path.setAttribute('data-state', s.id);
@@ -906,7 +912,8 @@ function colorDistance(a, b) {
 
 function computeElectoralVotes() {
   const tally = document.getElementById('ev-tally');
-  if (!tally || typeof US_STATES === 'undefined') return;
+  const states = mapStates(uni().map);
+  if (!tally || !states) return;
   const candidateRows = [...(candidateList?.children || [])];
   if (!candidateRows.length || !Object.keys(electionStateColors).length) {
     tally.hidden = true;
@@ -915,7 +922,7 @@ function computeElectoralVotes() {
 
   const activeCensus = getActiveCensusAdmin();
   const evByState = {};
-  US_STATES.forEach(s => { evByState[s.id] = activeCensus?.[s.id] ?? s.ev; });
+  states.forEach(s => { evByState[s.id] = activeCensus?.[s.id] ?? s.ev; });
 
   const candidates = candidateRows.map(row => ({
     color: row.querySelector('[data-key="partyColor"]')?.value || '',
@@ -1002,9 +1009,10 @@ function randomizeElection() {
     scInput: row.querySelector('[data-key="statesCarried"]'),
   }));
 
+  const states = mapStates(uni().map);
   const evByState = {};
-  US_STATES.forEach(s => { evByState[s.id] = activeCensus?.[s.id] ?? s.ev; });
-  const stateIds = US_STATES.map(s => s.id);
+  states.forEach(s => { evByState[s.id] = activeCensus?.[s.id] ?? s.ev; });
+  const stateIds = states.map(s => s.id);
 
   if (mode === 'realistic') {
     // Pick a national swing: first candidate is the "left" one, second is "right"
@@ -2993,7 +3001,7 @@ document.getElementById('radio-song-form').addEventListener('submit', async e =>
 
 // ---------- Universes ----------
 
-function uni() { return (content.universes || [])[currentUniverse] || {}; }
+function uni() { return (content?.universes || [])[currentUniverse] || {}; }
 
 function populateUniverseSelect() {
   const sel = document.getElementById('universe-select');
@@ -3010,6 +3018,8 @@ function populateUniverseSelect() {
 
 function loadUniverseData() {
   const u = uni();
+  const mapSel = document.getElementById('universe-map-select');
+  if (mapSel) mapSel.value = u.map || 'US';
   populateElectionSelect(u.elections || {});
   populateCensusSelect(u.censusData || {});
   populateWikiSelect(u.wikiPages || {});
@@ -3022,10 +3032,17 @@ document.getElementById('universe-select').addEventListener('change', e => {
   loadUniverseData();
 });
 
+document.getElementById('universe-map-select').addEventListener('change', async e => {
+  const map = e.target.value;
+  content = await send('PUT', `/api/admin/universes/${currentUniverse}`, { map });
+  if (currentElectionSlug) { initMapEditor(); computeElectoralVotes(); }
+});
+
 document.getElementById('create-universe-btn').addEventListener('click', async () => {
   const nameInput = document.getElementById('new-universe-name');
   const name = nameInput.value.trim() || `Universe ${(content.universes || []).length + 1}`;
-  content = await send('POST', '/api/admin/universes', { name });
+  const map = document.getElementById('new-universe-map').value;
+  content = await send('POST', '/api/admin/universes', { name, map });
   currentUniverse = content.universes.length - 1;
   populateUniverseSelect();
   loadUniverseData();
@@ -3035,7 +3052,8 @@ document.getElementById('create-universe-btn').addEventListener('click', async (
 document.getElementById('clone-universe-btn').addEventListener('click', async () => {
   const nameInput = document.getElementById('new-universe-name');
   const name = nameInput.value.trim() || `${uni().name} (copy)`;
-  content = await send('POST', '/api/admin/universes', { name, cloneFrom: currentUniverse });
+  const map = document.getElementById('new-universe-map').value;
+  content = await send('POST', '/api/admin/universes', { name, cloneFrom: currentUniverse, map });
   currentUniverse = content.universes.length - 1;
   populateUniverseSelect();
   loadUniverseData();

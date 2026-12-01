@@ -19,7 +19,7 @@ function showPage() {
   if (id === 'beats') requestAnimationFrame(() => players.forEach(p => p.draw()));
   if (id === 'election') {
     const u = allUniverses[currentPublicUniverse] || {};
-    if (u.elections) renderElectionPage(u.elections, hash, u.censusData);
+    if (u.elections) renderElectionPage(u.elections, hash, u.censusData, u.map);
   }
   if (id === 'wiki') {
     buildUniverseTabs();
@@ -608,8 +608,14 @@ function renderArt(art) {
 
 // ---------- Election ----------
 
-function buildElectionMap(stateColors, candidates, censusEvs) {
-  if (typeof US_STATES === 'undefined' || !stateColors || !Object.keys(stateColors).length) return null;
+function mapStates(mapName) {
+  if (String(mapName).toUpperCase() === 'GTA' && typeof GTA_STATES !== 'undefined') return GTA_STATES;
+  return typeof US_STATES !== 'undefined' ? US_STATES : null;
+}
+
+function buildElectionMap(stateColors, candidates, censusEvs, states) {
+  states = states || mapStates('US');
+  if (!states || !stateColors || !Object.keys(stateColors).length) return null;
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 1020 593');
@@ -618,7 +624,7 @@ function buildElectionMap(stateColors, candidates, censusEvs) {
   svg.style.height = 'auto';
 
   const smallStates = [];
-  US_STATES.forEach(s => {
+  states.forEach(s => {
     const color = stateColors[s.id] || '#d0d0d0';
     const path = document.createElementNS(ns, 'path');
     path.setAttribute('d', s.path);
@@ -807,7 +813,7 @@ function getActiveCensus(electionYear, censusData) {
   return censusYears.length ? censusData[String(censusYears[0])] : null;
 }
 
-function renderElectionPage(elections, hash, censusData) {
+function renderElectionPage(elections, hash, censusData, mapName) {
   if (hash.startsWith('election-')) {
     const slug = hash.slice('election-'.length);
     const election = elections[slug];
@@ -815,14 +821,15 @@ function renderElectionPage(elections, hash, censusData) {
       document.getElementById('election').querySelector('.wiki-infobox-wrap').hidden = false;
       const yearMatch = slug.match(/\d{4}/);
       const activeCensus = yearMatch ? getActiveCensus(parseInt(yearMatch[0]), censusData) : null;
-      renderElection(election, activeCensus);
+      renderElection(election, activeCensus, mapName);
       return;
     }
   }
   renderElectionIndex(elections);
 }
 
-function renderElection(election, activeCensus) {
+function renderElection(election, activeCensus, mapName) {
+  const states = mapStates(mapName);
   const section = document.getElementById('election');
   const body = section.querySelector('.wiki-body');
   const emptyNote = section.querySelector('.empty-note');
@@ -868,7 +875,7 @@ function renderElection(election, activeCensus) {
   }
 
   const ecInfo = section.querySelector('.wiki-ec-info');
-  const ecTotal = activeCensus ? Object.values(activeCensus).reduce((s, v) => s + v, 0) : 538;
+  const ecTotal = states ? states.reduce((s, st) => s + (activeCensus?.[st.id] ?? st.ev), 0) : (activeCensus ? Object.values(activeCensus).reduce((s, v) => s + v, 0) : 538);
   const ecMajority = Math.floor(ecTotal / 2) + 1;
   ecInfo.innerHTML = `<div>${ecTotal} members of the <span style="color:#0645ad;cursor:pointer">Electoral College</span></div><div>${ecMajority} electoral votes needed to win</div>`;
   ecInfo.hidden = false;
@@ -1017,7 +1024,7 @@ function renderElection(election, activeCensus) {
 
   const mapContainer = section.querySelector('.wiki-map');
   mapContainer.innerHTML = '';
-  const stateMap = buildElectionMap(election.stateColors, candidates, activeCensus);
+  const stateMap = buildElectionMap(election.stateColors, candidates, activeCensus, states);
   if (stateMap) {
     mapContainer.append(stateMap);
     mapContainer.hidden = false;

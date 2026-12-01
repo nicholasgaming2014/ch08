@@ -196,7 +196,16 @@
       <div class="admin-card" style="margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <label style="font-weight:600;font-size:14px">Universe:</label>
         <select id="universe-select" style="flex:1;min-width:160px;max-width:300px;padding:6px 8px;font-size:14px;border:1px solid #a2a9b1;border-radius:4px"></select>
+        <label style="font-weight:600;font-size:14px">Map:</label>
+        <select id="universe-map-select" title="map/timeline for the selected universe" style="padding:6px 8px;font-size:14px;border:1px solid #a2a9b1;border-radius:4px">
+          <option value="US">US</option>
+          <option value="GTA">GTA</option>
+        </select>
         <input type="text" id="new-universe-name" maxlength="100" placeholder="new universe name" style="width:160px;padding:6px 8px;font-size:14px;border:1px solid #a2a9b1;border-radius:4px">
+        <select id="new-universe-map" title="map/timeline for the new universe" style="padding:6px 8px;font-size:14px;border:1px solid #a2a9b1;border-radius:4px">
+          <option value="US">US map</option>
+          <option value="GTA">GTA map</option>
+        </select>
         <button type="button" id="create-universe-btn" class="button secondary" style="white-space:nowrap">+ new</button>
         <button type="button" id="clone-universe-btn" class="button secondary" style="white-space:nowrap">clone current</button>
         <button type="button" id="rename-universe-btn" class="button secondary" style="white-space:nowrap">rename</button>
@@ -673,6 +682,7 @@
 
   <script src="/menu.js"></script>
   <script src="/us-states.js"></script>
+  <script src="/gta-states.js"></script>
   <script src="/fc-schema.js"></script>
   <script src="/admin.js"></script>
 </body>

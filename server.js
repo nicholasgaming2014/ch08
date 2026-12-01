@@ -78,12 +78,15 @@ function withProducerList(beat) {
   return { ...rest, producers: producer ? [producer] : [] };
 }
 
-function defaultUniverse(name) {
-  return { name: name || 'Universe 1', wikiPages: {}, templatePages: {}, highlightLinks: {}, elections: {}, censusData: {} };
+const MAPS = ['US', 'GTA'];
+const normalizeMap = m => MAPS.includes(m) ? m : 'US';
+
+function defaultUniverse(name, map) {
+  return { name: name || 'Universe 1', map: normalizeMap(map), wikiPages: {}, templatePages: {}, highlightLinks: {}, elections: {}, censusData: {} };
 }
 
 function loadUniverse(saved) {
-  const u = defaultUniverse(saved.name);
+  const u = defaultUniverse(saved.name, saved.map);
   if (saved.wikiPages && typeof saved.wikiPages === 'object') {
     for (const [slug, page] of Object.entries(saved.wikiPages)) {
       if (page && typeof page === 'object') u.wikiPages[slug] = page;
@@ -1017,8 +1020,9 @@ app.post('/api/admin/universes', requireAdminApi, express.json(), async (req, re
   if (!isNaN(cloneFrom) && cloneFrom >= 0 && cloneFrom < content.universes.length) {
     u = structuredClone(content.universes[cloneFrom]);
     u.name = name;
+    u.map = normalizeMap(body.map || u.map);
   } else {
-    u = defaultUniverse(name);
+    u = defaultUniverse(name, body.map);
     u.censusData['2020'] = { ...CENSUS_2020 };
   }
   content.universes.push(u);
@@ -1031,6 +1035,7 @@ app.put('/api/admin/universes/:idx', requireAdminApi, express.json(), async (req
   if (isNaN(idx) || idx < 0 || idx >= content.universes.length) return res.status(400).json({ error: 'invalid index' });
   const body = req.body || {};
   if (body.name) content.universes[idx].name = text(body.name, 100);
+  if (body.map !== undefined) content.universes[idx].map = normalizeMap(body.map);
   await saveContent();
   res.json(content);
 });
